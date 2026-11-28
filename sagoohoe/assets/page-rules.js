@@ -72,33 +72,43 @@
 
     if (edit) drawEdit(); else drawRead();
 
-    /* ── 보기 ── */
+    /* ── 보기 ──
+       왼쪽에 개정 연도, 가운데 세로줄, 오른쪽에 본문.
+       장 → 조 → 줄 순으로 조금씩 들여쓴다. */
     function drawRead() {
-      var wrap = h('div.card.rules');
+      var grid = h('div.rules');
       var shown = 0;
+
+      function row(yearText, cls, node) {
+        grid.appendChild(h('div.ry', { text: yearText || '' }));
+        grid.appendChild(h('div', { class: 'rc ' + cls }, node));
+      }
+
       R.chapters.forEach(function (c) {
-        var arts = [];
+        var pending = [];
         (c.articles || []).forEach(function (a) {
           var lines = (a.lines || []).filter(function (l) { return !onlyChanged || changed(l); });
           if (!lines.length) return;
-          var sec = h('section.art', h('h4', { text: a.title || '' }));
-          lines.forEach(function (l) {
-            shown++;
-            sec.appendChild(h('div', { class: 'rline' + (l.old ? ' old' : '') },
-              h('div.rtext', { text: l.text || '' }),
-              h('div.rmark',
-                l.year ? h('span.tag.flat', { text: l.year + ' 개정' }) : null,
-                l.old ? h('span.tag.warn', { text: '지난 내용' }) : null,
-                l.note ? h('div.tiny.muted', { text: l.note }) : null)
-            ));
-          });
-          arts.push(sec);
+          pending.push({ art: a, lines: lines });
         });
-        if (!arts.length) return;
-        wrap.appendChild(h('h3.chap', { text: c.title || '' }));
-        arts.forEach(function (x) { wrap.appendChild(x); });
+        if (!pending.length) return;
+
+        row('', 'chap', h('span', { text: c.title || '' }));
+        pending.forEach(function (g) {
+          row('', 'art', h('span', { text: g.art.title || '' }));
+          g.lines.forEach(function (l) {
+            shown++;
+            var body = h('div',
+              h('div', { class: 'rtext' + (l.old ? ' old' : ''), text: l.text || '' }),
+              l.note ? h('div.rnote', { text: l.note }) : null);
+            row(l.year || '', 'line', body);
+          });
+        });
       });
+
+      var wrap = h('div.card');
       if (!shown) wrap.appendChild(h('div.empty', '바뀐 조항이 없습니다.'));
+      else wrap.appendChild(grid);
       view.appendChild(wrap);
     }
 

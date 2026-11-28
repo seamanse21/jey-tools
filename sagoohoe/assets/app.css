@@ -234,26 +234,33 @@ select{appearance:auto; -webkit-appearance:auto}
 }
 @media print{ .lb{display:none!important} }
 
-/* ── 회칙 ── */
-.rules .chap{font-size:15px; margin:22px 0 8px; padding-bottom:6px; border-bottom:2px solid var(--line)}
-.rules .chap:first-child{margin-top:0}
-.rules .art{margin:0 0 14px}
-.rules .art h4{font-size:14px; margin:12px 0 4px}
-.rline{display:grid; grid-template-columns:1fr 200px; gap:12px; align-items:start;
-  padding:5px 0; border-bottom:1px dashed var(--line)}
-.rline:last-child{border-bottom:0}
-.rtext{font-size:14px; line-height:1.65; white-space:pre-wrap}
-.rline.old .rtext{text-decoration:line-through; color:var(--dim)}
-.rmark{text-align:right; display:flex; flex-direction:column; align-items:flex-end; gap:3px}
-.rmark .tiny{text-align:right; line-height:1.4}
+/* ── 회칙 ──
+   왼쪽 좁은 칸에 개정 연도, 그 옆 세로줄, 오른쪽에 본문.
+   장 → 조 → 줄 순으로 조금씩만 들여써 모바일에서 줄이 자주 바뀌지 않게 한다. */
+.rules{display:grid; grid-template-columns:46px 1fr; align-items:start}
+.rules .ry{font-size:12px; font-weight:700; color:var(--accent); text-align:right;
+  padding:3px 8px 0 0; line-height:1.65; white-space:nowrap}
+.rules .rc{border-left:1px solid var(--line); padding:3px 0 3px 12px; min-width:0}
+.rules .rc.chap{font-size:16.5px; font-weight:800; letter-spacing:-.3px; padding-top:24px; padding-bottom:6px}
+.rules .rc.chap:first-of-type{padding-top:2px}
+.rules .rc.art{font-size:14.5px; font-weight:700; color:var(--ink); padding-top:13px; padding-bottom:1px; padding-left:22px}
+.rules .rc.line{padding-left:32px; padding-bottom:5px}
+.rtext{font-size:14px; line-height:1.7; white-space:pre-wrap; word-break:keep-all}
+.rtext.old{text-decoration:line-through; color:var(--dim)}
+.rnote{font-size:12.5px; line-height:1.5; color:var(--dim); opacity:.85; margin-top:1px; word-break:keep-all}
 
 .lineedit{display:grid; grid-template-columns:1fr 280px; gap:10px; align-items:start;
   padding:10px 0; border-top:1px solid var(--line)}
 .lineedit .grid{gap:8px}
 
 @media (max-width:640px){
-  .rline{grid-template-columns:1fr; gap:3px}
-  .rmark{text-align:left; align-items:flex-start}
-  .rmark .tiny{text-align:left}
+  .rules{grid-template-columns:36px 1fr}
+  .rules .ry{font-size:11px; padding-right:6px}
+  .rules .rc{padding-left:9px}
+  .rules .rc.chap{font-size:15.5px; padding-top:20px}
+  .rules .rc.art{font-size:14px; padding-left:17px; padding-top:11px}
+  .rules .rc.line{padding-left:24px}
+  .rtext{font-size:13.5px}
+  .rnote{font-size:12px}
   .lineedit{grid-template-columns:1fr}
 }
