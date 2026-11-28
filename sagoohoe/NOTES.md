@@ -45,7 +45,8 @@ ES 모듈이 아니라 평범한 `<script>` 다. `file://` 로 열어도 돌아�
 ```jsonc
 settings  { monthlyDue, kmPerLiter, fuelPrice, startYear, chairman, treasurer, dueYearly:{"2006":30000} }
 members   [ { id:"m1", name, active, joinedAt } ]
-rules     { articles:[{id,title,body,since}], history:[{id,at,reason,by,snapshot:[...articles]}] }
+rules     { chapters:[{ id, title, articles:[{ id, title,
+                        lines:[{ id, text, year, note, old }] }] }] }
 history   { meetings:[{ id, date, season, place, attendees:[mid], memo, spend,
                         photos:[{name,url}], agendas:[{id,title,body,proposer,votes:{mid:"찬성"},status}] }] }
 dues      { years: { "2026": { "m1": { "3": 50000 } } } }      // 금액 그대로 저장, 0 이면 키를 지움
@@ -55,7 +56,6 @@ expenses  { seq, requests:[{ id,no,applicantId,meetingId,date,status,statusNote,
 ```
 
 회비는 **금액**으로 저장한다 (bool 아님). 부분 납입과 연도별 회비 변동을 담으려면 이래야 했다.
-회칙 개정 이력은 diff 가 아니라 **전문 스냅샷**이다. 9명짜리 모임 규모에서는 이게 제일 안 헷갈린다.
 
 ## 계산 규칙
 
@@ -269,10 +269,30 @@ Synology 기본값이 2M 인 경우가 흔한데 폰 영상은 수십~수백 MB�
 검증: 데스크톱 7개(열기·키보드·버튼·되돌기·실제 표시·Esc·스크롤 잠금 해제),
 모바일 4개(회원 열람·좌우 스와이프·설명 표시). 사진 4장과 영상 1개를 섞어 확인.
 
+## 회칙 — 스냅샷에서 줄 단위 이력으로
+
+처음엔 개정할 때마다 전문을 통째로 스냅샷으로 떠서 버전 목록을 쌓았다. 실제 회칙 문서를
+받아 보니 그 방식이 안 맞았다. 사구회는 **한 장의 표에 조항을 쭉 적고, 바뀐 줄 왼쪽에
+연도를 적고, 옛 문구는 지우지 않고 그대로 남겨** 온다. 버전을 넘나들며 비교하는 게 아니라
+한 페이지에서 "이 줄은 2018년에 이렇게 바뀌었다" 를 읽는 방식이다.
+
+그래서 구조를 `장 → 조 → 줄` 로 바꾸고, 줄마다 `year`·`note`·`old` 를 달았다.
+`old` 가 켜진 줄은 취소선으로 남는다(제16조의 월 30,000원, 벌금 5,000원 조항처럼).
+스냅샷과 되돌리기는 걷어냈다.
+
+전환: 나스에 이미 옛 형식(`articles`/`history`)이 저장돼 있어서, `api.php` 가 `rules` 를
+읽을 때 `chapters` 키가 없으면 `seed/seed.json` 의 새 회칙으로 한 번 갈아끼운다.
+갈아끼우기 전 파일은 `data/_backup/rules-옛형식-날짜.json` 으로 남긴다.
+
+전문은 실제 문서를 그대로 옮겼다. 9장 23조 64줄, 개정 연도가 붙은 줄 13개,
+지난 내용으로 남긴 줄 4개.
+
+참고: 회칙 제11조 6항의 교통비 기준은 "네이버 지도 기준"이고, 정산금 신청 화면은
+연비 10km/L 로 계산한다. 거리는 지도, 유류비는 연비 기준이라 서로 어긋나지는 않지만
+회칙에 연비 기준이 명시되어 있지는 않다.
+
 ## 남은 것 / 다음에 할 만한 것
 
-- 회칙 초안의 경조사 금액이 `○○○,○○○원` placeholder 다. 실제 금액 확인 후 채워야 한다
-- 학교명도 `○○초등학교` 로 비어 있다
 - 지출 쪽은 정산 신청만 있다. 경조사 지출·모임 지출 장부를 넣으면 "현재 잔고"를 제대로 뽑을 수 있다
 - 회원 계정이 9명 공용 하나다. 누가 무엇을 고쳤는지는 남지 않는다.
   사람별로 끊고 싶으면 `data/auth.php` 의 `member` 를 계정 목록으로 바꾸고,

@@ -233,3 +233,27 @@ select{appearance:auto; -webkit-appearance:auto}
   .lb-media{border-radius:0}
 }
 @media print{ .lb{display:none!important} }
+
+/* ── 회칙 ── */
+.rules .chap{font-size:15px; margin:22px 0 8px; padding-bottom:6px; border-bottom:2px solid var(--line)}
+.rules .chap:first-child{margin-top:0}
+.rules .art{margin:0 0 14px}
+.rules .art h4{font-size:14px; margin:12px 0 4px}
+.rline{display:grid; grid-template-columns:1fr 200px; gap:12px; align-items:start;
+  padding:5px 0; border-bottom:1px dashed var(--line)}
+.rline:last-child{border-bottom:0}
+.rtext{font-size:14px; line-height:1.65; white-space:pre-wrap}
+.rline.old .rtext{text-decoration:line-through; color:var(--dim)}
+.rmark{text-align:right; display:flex; flex-direction:column; align-items:flex-end; gap:3px}
+.rmark .tiny{text-align:right; line-height:1.4}
+
+.lineedit{display:grid; grid-template-columns:1fr 280px; gap:10px; align-items:start;
+  padding:10px 0; border-top:1px solid var(--line)}
+.lineedit .grid{gap:8px}
+
+@media (max-width:640px){
+  .rline{grid-template-columns:1fr; gap:3px}
+  .rmark{text-align:left; align-items:flex-start}
+  .rmark .tiny{text-align:left}
+  .lineedit{grid-template-columns:1fr}
+}

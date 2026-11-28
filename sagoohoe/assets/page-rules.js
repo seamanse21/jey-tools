@@ -1,175 +1,216 @@
-/* 회칙 — 현행 조항 + 개정 이력(버전 보관·되돌리기) */
+/* 회칙 — 장 / 조 / 줄 구조.
+ * 버전 스냅샷을 쌓지 않고, 바뀐 줄 옆에 개정 연도와 메모를 적어 한 페이지에서 내역을 본다. */
 (function () {
   var h = UI.h;
 
-  window.PAGES = window.PAGES || {};
-  window.PAGES.rules = function (view, params) {
-    var R = SG.db.rules;
-    R.articles = R.articles || [];
-    R.history = R.history || [];
-    var admin = SG.isAdmin();
-    var tab = params.t || 'now';
-    var S = function () { SG.save('rules'); };
+  function eachLine(R, fn) {
+    (R.chapters || []).forEach(function (c) {
+      (c.articles || []).forEach(function (a) {
+        (a.lines || []).forEach(function (l) { fn(l, a, c); });
+      });
+    });
+  }
+  function changed(l) { return !!(l.year || l.note); }
+  function lastYear(R) {
+    var y = 0;
+    eachLine(R, function (l) { if (+l.year > y) y = +l.year; });
+    return y;
+  }
 
+  window.PAGES = window.PAGES || {};
+  window.PAGES.rules = function (view) {
+    var R = SG.db.rules;
+    R.chapters = R.chapters || [];
+    var admin = SG.isAdmin();
+    var S = function () { SG.save('rules'); };
+    var edit = admin && sessionStorage.getItem('sg.rulesEdit') === '1';
+    var onlyChanged = sessionStorage.getItem('sg.rulesOnly') === '1';
+
+    var ly = lastYear(R);
+    var nChanged = 0;
+    eachLine(R, function (l) { if (changed(l)) nChanged++; });
+
+    /* ── 머리말 ── */
     view.appendChild(h('div.card',
       h('div.spread',
-        h('div.chips',
-          h('a', { class: 'chip' + (tab === 'now' ? ' on' : ''), href: '#/rules?t=now', text: '현행 회칙', style: 'text-decoration:none' }),
-          h('a', { class: 'chip' + (tab === 'log' ? ' on' : ''), href: '#/rules?t=log', text: '개정 이력 ' + R.history.length, style: 'text-decoration:none' })
-        ),
-        h('div.row',
-          h('button.btn.sm', { text: '전문 복사', onclick: function () { UI.copy(fullText(R.articles)); } }),
-          h('button.btn.sm', { text: '인쇄', onclick: function () { window.print(); } })
-        )
-      )
-    ));
-
-    if (tab === 'log') return drawLog();
-    drawNow();
-
-    /* ── 현행 회칙 ── */
-    function drawNow() {
-      var edit = admin && sessionStorage.getItem('sg.rulesEdit') === '1';
-      var wrap = h('div.card');
-      wrap.appendChild(h('div.spread',
         h('div',
           h('h2', { text: '사구회 회칙' }),
-          h('p.small.muted', { style: 'margin:0', text: R.history.length
-            ? '최종 개정 ' + UI.dateKo(R.history[R.history.length - 1].at) + ' · ' + (R.history[R.history.length - 1].reason || '')
-            : '아직 개정 이력이 없습니다.' })),
+          h('p.small.muted', { style: 'margin:0', text:
+            (ly ? '최종 개정 ' + ly + '년 · ' : '') + '개정 표시된 조항 ' + nChanged + '개' })),
         h('div.row',
+          !edit ? h('button', {
+            class: 'btn sm' + (onlyChanged ? ' pri' : ''),
+            text: onlyChanged ? '전체 보기' : '바뀐 조항만',
+            onclick: function () {
+              sessionStorage.setItem('sg.rulesOnly', onlyChanged ? '0' : '1');
+              PAGES._reload();
+            }
+          }) : null,
+          !edit ? h('button.btn.sm', { text: '전문 복사', onclick: function () { UI.copy(fullText()); } }) : null,
+          !edit ? h('button.btn.sm', { text: '인쇄', onclick: function () { window.print(); } }) : null,
           admin ? h('button', {
             class: 'btn sm' + (edit ? ' pri' : ''), text: edit ? '편집 끝내기' : '편집',
-            onclick: function () { sessionStorage.setItem('sg.rulesEdit', edit ? '0' : '1'); PAGES._reload(); }
-          }) : null,
-          (admin && edit) ? h('button.btn.sm.pri', { text: '개정 확정', onclick: commit }) : null
-        )
-      ));
-      wrap.appendChild(h('div.sep'));
-
-      if (!R.articles.length) {
-        wrap.appendChild(h('div.empty', '조항이 없습니다. 편집을 눌러 제1조부터 적어 주세요.'));
-      }
-
-      R.articles.forEach(function (a, i) {
-        if (!edit) {
-          wrap.appendChild(h('section', { style: 'margin-bottom:16px' },
-            h('h3', { style: 'font-size:15px', text: '제' + (i + 1) + '조 (' + (a.title || '제목 없음') + ')' }),
-            h('div', { style: 'white-space:pre-wrap', text: a.body || '' }),
-            a.since ? h('div.tiny.muted', { style: 'margin-top:3px', text: '시행 ' + UI.dateKo(a.since) }) : null
-          ));
-          return;
-        }
-        var titleI = h('input', { value: a.title || '', placeholder: '조 제목 (예: 목적)', oninput: function () { a.title = titleI.value; S(); } });
-        var bodyT = h('textarea', { value: a.body || '', placeholder: '조항 내용. 항은 ① ② ③ 또는 1. 2. 3. 으로 줄을 나눠 적습니다.', oninput: function () { a.body = bodyT.value; S(); } });
-        var sinceI = h('input', { type: 'date', value: a.since || '', oninput: function () { a.since = sinceI.value; S(); } });
-        wrap.appendChild(h('div.item',
-          h('div.spread', h('b', { text: '제' + (i + 1) + '조' }),
-            h('div.row',
-              h('button.btn.sm', { text: '↑', title: '위로', disabled: i === 0, onclick: function () { move(i, -1); } }),
-              h('button.btn.sm', { text: '↓', title: '아래로', disabled: i === R.articles.length - 1, onclick: function () { move(i, 1); } }),
-              h('button.btn.sm.danger', {
-                text: '삭제', onclick: function () {
-                  UI.confirm('제' + (i + 1) + '조 “' + (a.title || '') + '” 을 삭제합니다.', function () {
-                    R.articles.splice(i, 1); S(); PAGES._reload();
-                  }, '삭제');
-                }
-              }))),
-          h('div.grid.g2', { style: 'margin-top:10px' }, UI.field('제목', titleI), UI.field('시행일', sinceI)),
-          h('div', { style: 'margin-top:8px' }, UI.field('내용', bodyT))
-        ));
-      });
-
-      if (edit) {
-        wrap.appendChild(h('button.btn', {
-          text: '+ 조 추가', onclick: function () {
-            R.articles.push({ id: SG.uid('ar'), title: '', body: '', since: UI.today() });
-            S(); PAGES._reload();
-          }
-        }));
-        wrap.appendChild(h('p.tiny.muted', { style: 'margin-top:10px', text: '내용은 바로 저장됩니다. 한 번의 회의에서 바꾼 내용을 하나의 개정으로 묶어 남기려면 “개정 확정”을 누르세요.' }));
-      }
-      view.appendChild(wrap);
-
-      function move(i, d) {
-        var t = R.articles[i]; R.articles[i] = R.articles[i + d]; R.articles[i + d] = t;
-        S(); PAGES._reload();
-      }
-    }
-
-    function commit() {
-      var reasonI = h('input', { placeholder: '예: 2026년 겨울 모임 안건 가결 — 회비 7만원 인상' });
-      var dateI = h('input', { type: 'date', value: UI.today() });
-      var byI = h('input', { value: SG.db.settings.treasurer || '', placeholder: '기록자 이름' });
-      UI.modal('회칙 개정 확정',
-        h('div.grid', UI.field('개정 사유 · 근거', reasonI), UI.field('시행일', dateI), UI.field('기록자', byI),
-          h('p.tiny.muted', { text: '지금의 회칙 전문이 이력에 한 버전으로 보관됩니다. 나중에 언제든 그 시점 내용을 보고 되돌릴 수 있습니다.' })),
-        [{ label: '취소' }, {
-          label: '개정 확정', cls: 'pri', run: function () {
-            R.history.push({
-              id: SG.uid('rv'), at: dateI.value || UI.today(), reason: reasonI.value,
-              by: byI.value, snapshot: SG.clone(R.articles)
-            });
-            S(); sessionStorage.setItem('sg.rulesEdit', '0');
-            UI.toast('개정 이력에 보관했습니다'); location.hash = '#/rules?t=log';
-          }
-        }]);
-    }
-
-    /* ── 개정 이력 ── */
-    function drawLog() {
-      var wrap = h('div');
-      if (!R.history.length) {
-        wrap.appendChild(h('div.card', h('div.empty', '보관된 버전이 없습니다. 현행 회칙에서 “편집 → 개정 확정”을 하면 그때의 전문이 여기 쌓입니다.')));
-      }
-      R.history.slice().reverse().forEach(function (v, ri) {
-        var idx = R.history.length - ri;
-        var body = h('div.acc-body', { hidden: true });
-        var built = false;
-        wrap.appendChild(h('div.item.pad0',
-          h('button.acc', {
             onclick: function () {
-              body.hidden = !body.hidden;
-              if (!built) { build(); built = true; }
+              sessionStorage.setItem('sg.rulesEdit', edit ? '0' : '1');
+              PAGES._reload();
             }
-          },
-            h('div',
-              h('h4', { text: idx + '차 · ' + UI.dateKo(v.at) + (v.reason ? ' — ' + v.reason : '') }),
-              h('div.meta', { text: (v.by ? '기록 ' + v.by + ' · ' : '') + (v.snapshot || []).length + '개 조항' })),
-            h('span.muted', { text: '▾' })),
-          body));
-        function build() {
-          (v.snapshot || []).forEach(function (a, i) {
-            body.appendChild(h('section', { style: 'margin-top:12px' },
-              h('h4', { style: 'font-size:14px', text: '제' + (i + 1) + '조 (' + (a.title || '') + ')' }),
-              h('div.small', { style: 'white-space:pre-wrap', text: a.body || '' })));
+          }) : null
+        )
+      ),
+      edit ? h('p.tiny.muted', { style: 'margin:10px 0 0', text:
+        '고친 내용은 바로 저장됩니다. 조항을 바꿀 때는 줄 옆의 "개정 연도"와 "메모"를 같이 적어 두세요. ' +
+        '옛 문구를 남겨 두려면 지우지 말고 "지난 내용"에 체크하면 줄이 그어진 채로 보입니다.' }) : null
+    ));
+
+    if (!R.chapters.length) {
+      view.appendChild(h('div.card', h('div.empty', admin
+        ? '회칙이 비어 있습니다. 편집을 눌러 장과 조를 추가하세요.'
+        : '아직 등록된 회칙이 없습니다.')));
+      if (admin && edit) view.appendChild(addChapterBtn());
+      return;
+    }
+
+    if (edit) drawEdit(); else drawRead();
+
+    /* ── 보기 ── */
+    function drawRead() {
+      var wrap = h('div.card.rules');
+      var shown = 0;
+      R.chapters.forEach(function (c) {
+        var arts = [];
+        (c.articles || []).forEach(function (a) {
+          var lines = (a.lines || []).filter(function (l) { return !onlyChanged || changed(l); });
+          if (!lines.length) return;
+          var sec = h('section.art', h('h4', { text: a.title || '' }));
+          lines.forEach(function (l) {
+            shown++;
+            sec.appendChild(h('div', { class: 'rline' + (l.old ? ' old' : '') },
+              h('div.rtext', { text: l.text || '' }),
+              h('div.rmark',
+                l.year ? h('span.tag.flat', { text: l.year + ' 개정' }) : null,
+                l.old ? h('span.tag.warn', { text: '지난 내용' }) : null,
+                l.note ? h('div.tiny.muted', { text: l.note }) : null)
+            ));
           });
-          body.appendChild(h('div.row', { style: 'margin-top:14px' },
-            h('button.btn.sm', { text: '이 버전 전문 복사', onclick: function () { UI.copy(fullText(v.snapshot || [])); } }),
-            !admin ? null : h('button.btn.sm.danger', {
-              text: '이 버전으로 되돌리기', onclick: function () {
-                UI.confirm('현행 회칙을 ' + UI.dateKo(v.at) + ' 버전으로 되돌립니다. 지금 내용은 먼저 이력에 자동 보관됩니다.', function () {
-                  R.history.push({ id: SG.uid('rv'), at: UI.today(), reason: '되돌리기 직전 자동 보관', by: '', snapshot: SG.clone(R.articles) });
-                  R.articles = SG.clone(v.snapshot || []); SG.db.rules.articles = R.articles;
-                  S(); UI.toast('되돌렸습니다'); location.hash = '#/rules?t=now';
-                }, '되돌리기');
-              }
-            })));
-        }
+          arts.push(sec);
+        });
+        if (!arts.length) return;
+        wrap.appendChild(h('h3.chap', { text: c.title || '' }));
+        arts.forEach(function (x) { wrap.appendChild(x); });
       });
+      if (!shown) wrap.appendChild(h('div.empty', '바뀐 조항이 없습니다.'));
       view.appendChild(wrap);
     }
 
-    function fullText(arts) {
-      var L = ['사구회 회칙'];
-      if (R.history.length) L.push('(최종 개정 ' + UI.dateKo(R.history[R.history.length - 1].at) + ')');
-      L.push('');
-      (arts || []).forEach(function (a, i) {
-        L.push('제' + (i + 1) + '조 (' + (a.title || '') + ')');
-        L.push(a.body || '');
-        L.push('');
+    /* ── 편집 ── */
+    function drawEdit() {
+      R.chapters.forEach(function (c, ci) {
+        var card = h('div.card');
+        var titleI = h('input', { value: c.title || '', placeholder: '예: 1장. 총칙',
+          style: 'font-weight:700', oninput: function () { c.title = titleI.value; S(); } });
+        card.appendChild(h('div.spread',
+          h('div', { style: 'flex:1;min-width:200px' }, titleI),
+          h('div.row',
+            h('button.btn.sm', { text: '↑', disabled: ci === 0, onclick: function () { move(R.chapters, ci, -1); } }),
+            h('button.btn.sm', { text: '↓', disabled: ci === R.chapters.length - 1, onclick: function () { move(R.chapters, ci, 1); } }),
+            h('button.btn.sm.danger', { text: '장 삭제', onclick: function () {
+              UI.confirm('“' + (c.title || '이 장') + '” 을 조항까지 통째로 삭제합니다.', function () {
+                R.chapters.splice(ci, 1); S(); PAGES._reload();
+              }, '삭제');
+            } }))));
+
+        (c.articles || []).forEach(function (a, ai) {
+          var box = h('div.item');
+          var atI = h('input', { value: a.title || '', placeholder: '예: 제1조 (명칭)',
+            style: 'font-weight:700', oninput: function () { a.title = atI.value; S(); } });
+          box.appendChild(h('div.spread',
+            h('div', { style: 'flex:1;min-width:180px' }, atI),
+            h('div.row',
+              h('button.btn.sm', { text: '↑', disabled: ai === 0, onclick: function () { move(c.articles, ai, -1); } }),
+              h('button.btn.sm', { text: '↓', disabled: ai === c.articles.length - 1, onclick: function () { move(c.articles, ai, 1); } }),
+              h('button.btn.sm.danger', { text: '조 삭제', onclick: function () {
+                UI.confirm('“' + (a.title || '이 조') + '” 을 삭제합니다.', function () {
+                  c.articles.splice(ai, 1); S(); PAGES._reload();
+                }, '삭제');
+              } }))));
+
+          (a.lines || []).forEach(function (l, li) {
+            var textT = h('textarea', { style: 'min-height:58px', value: l.text || '',
+              placeholder: '조항 내용', oninput: function () { l.text = textT.value; S(); } });
+            var yearI = h('input', { type: 'number', value: l.year || '', placeholder: '예: 2024',
+              oninput: function () { l.year = yearI.value; S(); } });
+            var noteI = h('input', { value: l.note || '', placeholder: '왜 바꿨는지, 이전 내용 등',
+              oninput: function () { l.note = noteI.value; S(); } });
+            var oldC = h('input', { type: 'checkbox', checked: !!l.old,
+              onchange: function () { l.old = oldC.checked; S(); } });
+            box.appendChild(h('div.lineedit',
+              h('div', UI.field('내용', textT)),
+              h('div.grid',
+                UI.field('개정 연도', yearI),
+                UI.field('메모', noteI),
+                h('label.row.small', oldC, ' 지난 내용 (줄 그어 표시)'),
+                h('div.row',
+                  h('button.btn.sm', { text: '↑', disabled: li === 0, onclick: function () { move(a.lines, li, -1); } }),
+                  h('button.btn.sm', { text: '↓', disabled: li === a.lines.length - 1, onclick: function () { move(a.lines, li, 1); } }),
+                  h('button.btn.sm.danger', { text: '줄 삭제', onclick: function () {
+                    a.lines.splice(li, 1); S(); PAGES._reload();
+                  } })))
+            ));
+          });
+
+          box.appendChild(h('button.btn.sm', { text: '+ 줄 추가', style: 'margin-top:8px', onclick: function () {
+            a.lines = a.lines || [];
+            a.lines.push({ id: SG.uid('ln'), text: '', year: '', note: '', old: false });
+            S(); PAGES._reload();
+          } }));
+          card.appendChild(box);
+        });
+
+        card.appendChild(h('button.btn.sm', { text: '+ 조 추가', onclick: function () {
+          c.articles = c.articles || [];
+          c.articles.push({ id: SG.uid('ar'), title: '제' + (countArticles() + 1) + '조 ()', lines: [] });
+          S(); PAGES._reload();
+        } }));
+        view.appendChild(card);
       });
-      return L.join('\n');
+      view.appendChild(addChapterBtn());
+    }
+
+    function addChapterBtn() {
+      return h('button.btn', { text: '+ 장 추가', onclick: function () {
+        R.chapters.push({ id: SG.uid('ch'), title: (R.chapters.length + 1) + '장. ', articles: [] });
+        S(); PAGES._reload();
+      } });
+    }
+    function countArticles() {
+      var n = 0;
+      R.chapters.forEach(function (c) { n += (c.articles || []).length; });
+      return n;
+    }
+    function move(arr, i, d) {
+      var t = arr[i]; arr[i] = arr[i + d]; arr[i + d] = t;
+      S(); PAGES._reload();
+    }
+
+    function fullText() {
+      var out = ['사구회 회칙'];
+      if (ly) out.push('(최종 개정 ' + ly + '년)');
+      out.push('');
+      R.chapters.forEach(function (c) {
+        out.push('■ ' + (c.title || ''));
+        (c.articles || []).forEach(function (a) {
+          out.push('  ' + (a.title || ''));
+          (a.lines || []).forEach(function (l) {
+            var mark = [];
+            if (l.year) mark.push(l.year + ' 개정');
+            if (l.old) mark.push('지난 내용');
+            if (l.note) mark.push(l.note);
+            out.push('   ' + (l.old ? '(폐지) ' : '') + (l.text || '') + (mark.length ? '  [' + mark.join(' · ') + ']' : ''));
+          });
+          out.push('');
+        });
+      });
+      return out.join('\n');
     }
   };
 })();

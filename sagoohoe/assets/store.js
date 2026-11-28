@@ -27,7 +27,7 @@ window.SG = (function () {
       dueYearly: {}            // 연도별 월 회비 예외 { "2006": 30000 }
     },
     members: [],
-    rules: { articles: [], history: [] },
+    rules: { chapters: [] },
     history: { meetings: [] },
     dues: { years: {} },
     expenses: { requests: [], seq: 0 }

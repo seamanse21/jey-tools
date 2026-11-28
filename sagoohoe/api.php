@@ -364,6 +364,21 @@ if (isset($_GET['store'])) {
         $raw = file_get_contents($file);
         $data = json_decode($raw, true);
         if ($data === null && trim($raw) !== 'null') fail('저장된 파일이 깨졌습니다: ' . $name . '.json', 500);
+
+        /* 회칙이 옛 형식(조항 목록 + 버전 스냅샷)이면 새 형식(장/조/줄)으로 한 번 갈아끼운다 */
+        if ($name === 'rules' && is_array($data) && !isset($data['chapters'])) {
+            $seedFile = $base . '/seed/seed.json';
+            if (is_file($seedFile)) {
+                $seed = json_decode((string)file_get_contents($seedFile), true);
+                if (isset($seed['rules']['chapters'])) {
+                    $bak = $dataDir . '/_backup';
+                    if (!is_dir($bak)) @mkdir($bak, 0775, true);
+                    @copy($file, $bak . '/rules-옛형식-' . date('Ymd-His') . '.json');
+                    @file_put_contents($file, enc($seed['rules']));
+                    out(array('ok' => true, 'data' => $seed['rules'], 'migrated' => true));
+                }
+            }
+        }
         out(array('ok' => true, 'data' => $data));
     }
 
