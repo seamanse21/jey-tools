@@ -12,3 +12,4 @@ sagoohoe/receipts/*
 !sagoohoe/receipts/.gitkeep
 sagoohoe/.htaccess
 sagoohoe/.htpasswd
+sagoohoe/seed/dues-import.json

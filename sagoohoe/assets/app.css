@@ -106,6 +106,7 @@ tfoot td{font-weight:700; background:var(--bg); border-top:2px solid var(--line)
 .cell.paid{background:var(--ok-soft); color:var(--ok)}
 .cell.part{background:var(--warn-soft); color:var(--warn)}
 .cell.future{color:var(--line); cursor:default}
+.cell.na{color:var(--line); cursor:default; opacity:.5}
 .cell:hover{outline:1.5px solid var(--accent)}
 
 /* ── 리스트 ── */

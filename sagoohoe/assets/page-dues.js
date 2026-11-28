@@ -54,7 +54,23 @@
     var due = dueOf(year);
     // '미납'은 이미 지난 달까지만 센다. 올해라면 이번 달까지, 지난해면 12개월, 내년이면 0.
     var elapsed = year < now.getFullYear() ? 12 : (year === now.getFullYear() ? now.getMonth() + 1 : 0);
-    var duty = due * elapsed;
+
+    /* 가입 전 달은 회비 대상이 아니다 (가입일이 적힌 회원만 해당) */
+    function fromMonth(mb) {
+      var m = String(mb.joinedAt || '').match(/^(\d{4})-(\d{2})/);
+      if (!m) return 1;
+      var jy = +m[1], jm = +m[2];
+      if (year < jy) return 13;
+      if (year > jy) return 1;
+      return jm;
+    }
+    function countMonths(mb, upto) {
+      var f = fromMonth(mb), n = 0;
+      for (var m = 1; m <= upto; m++) if (m >= f) n++;
+      return n;
+    }
+    function dutyOf(mb) { return due * countMonths(mb, elapsed); }
+    function targetOf(mb) { return due * countMonths(mb, 12); }
     var years = [];
     for (var y = now.getFullYear() + 1; y >= startY; y--) years.push(y);
 
@@ -78,13 +94,19 @@
     function go(y) { location.hash = '#/dues?y=' + y; }
 
     /* ── 요약 ── */
-    var shouldPay = due * 12 * members.length;
+    var shouldPay = members.reduce(function (s, m) { return s + targetOf(m); }, 0);
+    var dutyAll = members.reduce(function (s, m) { return s + dutyOf(m); }, 0);
     var paid = members.reduce(function (s, m) { return s + memberTotal(year, m.id); }, 0);
+    function unpaidAll() {
+      return members.reduce(function (s, m) {
+        return s + Math.max(0, dutyOf(m) - memberTotal(year, m.id));
+      }, 0);
+    }
     function summaryCards(p) {
       return [
         UI.stat(year + '년 납입액', UI.money(p)),
         UI.stat(year + '년 목표', UI.money(shouldPay), (shouldPay ? Math.round(p / shouldPay * 100) : 0) + '%'),
-        UI.stat('지금까지 미납', UI.money(Math.max(0, duty * members.length - p)), elapsed + '개월분 기준'),
+        UI.stat('지금까지 미납', UI.money(unpaidAll()), elapsed + '개월분 기준'),
         UI.stat('전체 누적 회비', UI.money(grandTotal()), startY + '년부터')
       ];
     }
@@ -102,7 +124,7 @@
       } : { text: m + '월' }));
     });
     thr.appendChild(h('th', { text: '합계' }));
-    thr.appendChild(h('th', { text: '미납', title: elapsed + '개월분(' + UI.money(duty) + ') 기준으로 모자란 금액' }));
+    thr.appendChild(h('th', { text: '미납', title: '가입 이후 ' + elapsed + '월까지를 기준으로 모자란 금액' }));
     tbl.appendChild(h('thead', thr));
 
     var tbody = h('tbody');
@@ -114,7 +136,7 @@
       } : { text: mb.name }));
       MONTHS.forEach(function (m) { tr.appendChild(h('td', cellBtn(mb, m))); });
       tr.appendChild(h('td', { class: 'sum', text: UI.num(memberTotal(year, mb.id)) }));
-      tr.appendChild(h('td', { class: 'rest', text: UI.num(Math.max(0, duty - memberTotal(year, mb.id))) }));
+      tr.appendChild(h('td', { class: 'rest', text: UI.num(Math.max(0, dutyOf(mb) - memberTotal(year, mb.id))) }));
       tbody.appendChild(tr);
     });
     tbl.appendChild(tbody);
@@ -136,10 +158,15 @@
     function cellBtn(mb, m) {
       var amt = cellAmt(year, mb.id, m);
       var future = (year > now.getFullYear()) || (year === now.getFullYear() && m > now.getMonth() + 1);
+      var before = m < fromMonth(mb);
+      if (before && !amt) {
+        return h('button', { class: 'cell na', disabled: true, 'data-m': m, 'data-mid': mb.id,
+          text: '–', title: mb.name + ' — 가입 전' });
+      }
       var cls = 'cell' + (amt >= due && amt > 0 ? ' paid' : amt > 0 ? ' part' : future ? ' future' : '');
       var attrs = {
         class: cls, 'data-m': m, 'data-mid': mb.id,
-        text: amt > 0 ? (amt === due ? '✓' : UI.num(amt / 10000) + '만') : '·',
+        text: amt > 0 ? (amt === due ? '✓' : UI.num(Math.round(amt / 10000)) + '만') : '·',
         title: mb.name + ' ' + year + '년 ' + m + '월' + (amt ? ' — ' + UI.money(amt) : ' — 미납')
       };
       if (!admin) { attrs.disabled = true; attrs.style = 'cursor:default'; return h('button', attrs); }
@@ -184,14 +211,15 @@
         MONTHS.forEach(function (m) {
           var amt = cellAmt(year, mb.id, m);
           var b = tr.querySelector('button[data-m="' + m + '"]');
+          if (b.classList.contains('na') && !amt) return;
           var future = (year > now.getFullYear()) || (year === now.getFullYear() && m > now.getMonth() + 1);
           b.className = 'cell' + (amt >= due && amt > 0 ? ' paid' : amt > 0 ? ' part' : future ? ' future' : '');
-          b.textContent = amt > 0 ? (amt === due ? '✓' : UI.num(amt / 10000) + '만') : '·';
+          b.textContent = amt > 0 ? (amt === due ? '✓' : UI.num(Math.round(amt / 10000)) + '만') : '·';
           b.title = mb.name + ' ' + year + '년 ' + m + '월' + (amt ? ' — ' + UI.money(amt) : ' — 미납');
         });
         var tot = memberTotal(year, mb.id); p += tot;
         tr.querySelector('.sum').textContent = UI.num(tot);
-        tr.querySelector('.rest').textContent = UI.num(Math.max(0, duty - tot));
+        tr.querySelector('.rest').textContent = UI.num(Math.max(0, dutyOf(mb) - tot));
       });
       MONTHS.forEach(function (m) { tfr.querySelector('[data-mtot="' + m + '"]').textContent = UI.num(monthTotal(year, m)); });
       tfr.querySelector('[data-gtot]').textContent = UI.num(p);
@@ -205,6 +233,7 @@
       members.forEach(function (mb) {
         var miss = MONTHS.filter(function (m) {
           if (year === now.getFullYear() && m > now.getMonth() + 1) return false;
+          if (m < fromMonth(mb)) return false;
           return cellAmt(year, mb.id, m) < due;
         });
         if (miss.length) {
