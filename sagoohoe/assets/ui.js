@@ -122,7 +122,7 @@ window.UI = (function () {
       var files = Array.prototype.slice.call(fileList || []);
       if (!files.length) return;
       btn.disabled = true;
-      var done = 0;
+      var done = 0, kept = 0;
       for (var i = 0; i < files.length; i++) {
         status.className = 'picked go';
         status.textContent = '올리는 중… ' + (i + 1) + ' / ' + files.length + unit +
@@ -130,6 +130,8 @@ window.UI = (function () {
         try {
           var up = await SG.upload(files[i], kind, folder);
           if (opts.by) { up.by = opts.by; up.at = today(); }
+          if (up.heicKept) kept++;
+          delete up.heicKept;
           list.push(up);
           done++;
           render(); if (onchange) onchange();
@@ -140,9 +142,11 @@ window.UI = (function () {
           return;
         }
       }
-      status.className = 'picked go';
-      status.textContent = done + unit + ' 올렸습니다';
-      setTimeout(function () {
+      status.className = kept ? 'picked err' : 'picked go';
+      status.textContent = done + unit + ' 올렸습니다'
+        + (kept ? ' · 그중 ' + kept + '개는 아이폰 사진(HEIC) 그대로라 기기에 따라 안 보일 수 있습니다' : '');
+      /* 안내가 붙은 경우에는 지우지 않는다 */
+      if (!kept) setTimeout(function () {
         if (status.textContent.indexOf('올렸습니다') >= 0) { status.textContent = ''; status.className = 'picked'; }
       }, 4000);
       btn.disabled = false; input.value = '';

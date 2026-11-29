@@ -108,6 +108,54 @@ function rand_hex($n) {
     return $s;
 }
 
+/* Imagick 이 있으면 일단 바꿔 본다 */
+function sg_heic_can() { return class_exists('Imagick'); }
+
+/* 진짜로 바꿀 수 있는지 작은 샘플로 한 번 열어 본다.
+   Imagick 이 HEIC 를 '지원한다'고 해도 HEVC 디코더가 없으면 실패한다. 결과는 파일에 적어 둔다. */
+function sg_heic_probe($base, $dataDir) {
+    $cache = $dataDir . '/_heic.txt';
+    if (is_file($cache)) return trim((string)@file_get_contents($cache)) === '1';
+    $ok = false;
+    if (class_exists('Imagick')) {
+        $b64 = @file_get_contents($base . '/seed/heic-probe.b64');
+        if ($b64) {
+            try {
+                $im = new Imagick();
+                $im->readImageBlob(base64_decode(trim($b64)));
+                $ok = $im->getImageWidth() > 0;
+                $im->clear();
+            } catch (Exception $e) { $ok = false; }
+        }
+    }
+    if (is_dir($dataDir) && is_writable($dataDir)) @file_put_contents($cache, $ok ? '1' : '0');
+    return $ok;
+}
+/* 바꾸면 새 파일 경로, 못 바꾸면 빈 문자열 */
+function sg_heic_to_jpg($path, $max) {
+    try {
+        $im = new Imagick();
+        $im->readImage($path);
+        if (method_exists($im, 'autoOrient')) @$im->autoOrient();
+        $w = $im->getImageWidth(); $h = $im->getImageHeight();
+        $big = $w > $h ? $w : $h;
+        if ($max && $big > $max) {
+            $r = $max / $big;
+            $im->resizeImage((int)round($w * $r), (int)round($h * $r), Imagick::FILTER_LANCZOS, 1);
+        }
+        $im->setImageFormat('jpeg');
+        $im->setImageCompressionQuality(85);
+        $im->stripImage();
+        $new = preg_replace('/\.(heic|heif)$/i', '.jpg', $path);
+        if ($new === $path) $new = $path . '.jpg';
+        $ok = $im->writeImage($new);
+        $im->clear();
+        if (method_exists($im, 'destroy')) $im->destroy();
+        if ($ok && is_file($new)) { @unlink($path); return $new; }
+    } catch (Exception $e) { }
+    return '';
+}
+
 /* ── 직접 접근 차단막을 폴더마다 깔아 둔다 (없으면 만든다) ── */
 function sg_guard($base) {
     $folders = array('data', 'photos', 'receipts', 'seed');
@@ -268,7 +316,8 @@ if (isset($_GET['ping'])) {
         'auth'  => ($conf === null ? 'none' : (sg_ok($conf) ? 'ok' : 'required')),
         'role'  => sg_role($conf),
         'maxUpload'     => sg_upload_limit(),
-        'maxUploadText' => ini_get('upload_max_filesize') . ' / ' . ini_get('post_max_size')
+        'maxUploadText' => ini_get('upload_max_filesize') . ' / ' . ini_get('post_max_size'),
+        'heic'          => sg_heic_probe($base, $dataDir)
     ));
 }
 
@@ -486,7 +535,24 @@ if (isset($_GET['upload'])) {
     if (!@move_uploaded_file($f['tmp_name'], $dir . '/' . $file)) fail('파일을 옮기지 못했습니다. 폴더 권한을 확인해 주세요.', 500);
     @chmod($dir . '/' . $file, 0664);
 
-    out(array('ok' => true, 'path' => $kind . ($folder !== '' ? '/' . $folder : '') . '/' . $file));
+    /* 아이폰 사진(HEIC)은 여기서 JPEG 로 바꾼다. 못 바꾸면 원본을 그대로 두고 알려 준다. */
+    $converted = false; $heicKept = false;
+    if ($ext === 'heic' || $ext === 'heif') {
+        if (sg_heic_can()) {
+            $new = sg_heic_to_jpg($dir . '/' . $file, 1600);
+            if ($new !== '') { $file = basename($new); @chmod($new, 0664); $converted = true; }
+            else $heicKept = true;
+        } else {
+            $heicKept = true;
+        }
+    }
+
+    out(array(
+        'ok' => true,
+        'path' => $kind . ($folder !== '' ? '/' . $folder : '') . '/' . $file,
+        'converted' => $converted,
+        'heicKept' => $heicKept
+    ));
 }
 
 fail('무엇을 할지 알 수 없습니다. ?ping=1 · ?store=이름 · ?upload=photos 를 쓰세요.', 404);

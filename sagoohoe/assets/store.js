@@ -12,6 +12,7 @@ window.SG = (function () {
   var auth = 'none';          // 'none' 안 잠금 · 'required' 로그인 필요 · 'ok' 로그인됨
   var role = 'admin';         // 'admin' 운영진(다 고칠 수 있음) · 'member' 회원(사진·정산 신청만)
   var maxUpload = 0;          // 나스가 한 번에 받을 수 있는 파일 크기 (바이트, 0이면 모름)
+  var heicOk = false;         // 나스가 아이폰 사진(HEIC)을 JPEG 로 바꿔 줄 수 있는지
   var db = {};
   var dirty = {};
   var timer = null;
@@ -58,6 +59,7 @@ window.SG = (function () {
       if (j.auth) auth = j.auth;
       if (j.role) role = j.role;
       if (j.maxUpload) maxUpload = +j.maxUpload;
+      heicOk = !!j.heic;
       return !!j.ok;
     } catch (e) { return false; }
   }
@@ -173,14 +175,19 @@ window.SG = (function () {
 
   /* ── 파일 올리기 ─────────────────────────── */
   // 사진은 올리기 전에 가로·세로 1600px 이하로 줄인다 (용량·속도)
+  function isHeic(file) {
+    return /heic|heif/i.test(file.type || '') || /\.(heic|heif)$/i.test(file.name || '');
+  }
   function shrink(file, max, quality) {
     return new Promise(function (resolve) {
-      if (!/^image\//.test(file.type) || /heic|heif/i.test(file.type)) return resolve(file);
+      /* HEIC 도 일단 열어 본다. 사파리는 열리고, 그러면 그 자리에서 JPEG 가 된다.
+         못 열면 원본 그대로 보내고 나스가 바꾼다. */
+      if (!/^image\//.test(file.type) && !isHeic(file)) return resolve(file);
       var url = URL.createObjectURL(file);
       var img = new Image();
       img.onload = function () {
         var w = img.width, h = img.height, s = Math.min(1, max / Math.max(w, h));
-        if (s === 1 && file.size < 900 * 1024) { URL.revokeObjectURL(url); return resolve(file); }
+        if (s === 1 && file.size < 900 * 1024 && !isHeic(file)) { URL.revokeObjectURL(url); return resolve(file); }
         var c = document.createElement('canvas');
         c.width = Math.round(w * s); c.height = Math.round(h * s);
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
@@ -227,8 +234,10 @@ window.SG = (function () {
       var r = await fetch('api.php?upload=' + kind, { method: 'POST', credentials: 'same-origin', body: fd });
       var j = await r.json().catch(function () { return null; });
       if (!r.ok || !j || !j.ok) throw new Error((j && j.error) || '올리기 실패');
-      return { name: file.name, url: j.path };
+      return { name: file.name, url: j.path, heicKept: !!j.heicKept };
     }
+    if (isHeic(small))
+      throw new Error('아이폰 사진(HEIC)은 나스 저장일 때만 올릴 수 있습니다.');
     var tiny = await shrink(file, 1100, 0.7);
     return { name: file.name, url: await toDataUrl(tiny) };
   }
@@ -248,13 +257,14 @@ window.SG = (function () {
   return {
     STORES: STORES, DEFAULTS: DEFAULTS,
     init: init, save: save, flush: flush, upload: upload,
-    login: login, logout: logout, src: src, isVideo: isVideo, sizeText: sizeText,
+    login: login, logout: logout, src: src, isVideo: isVideo, isHeic: isHeic, sizeText: sizeText,
     exportAll: exportAll, importAll: importAll,
     uid: uid, clone: clone,
     get mode() { return mode; },
     get auth() { return auth; },
     get role() { return role; },
     get maxUpload() { return maxUpload; },
+    get heicOk() { return heicOk; },
     isAdmin: function () { return role === 'admin'; },
     get db() { return db; },
     onsaved: null

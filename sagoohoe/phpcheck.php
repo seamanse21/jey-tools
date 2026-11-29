@@ -15,7 +15,21 @@ echo "웹서버 실행 계정: " . $user . "\n";
 echo "폴더 위치      : " . dirname(__FILE__) . "\n";
 echo "한 번에 올릴 수 있는 크기: upload_max_filesize=" . ini_get('upload_max_filesize')
    . ", post_max_size=" . ini_get('post_max_size') . "\n";
-echo "  (영상이 이보다 크면 Web Station → 스크립트 언어 설정 → PHP 프로필에서 올려야 합니다)\n\n";
+echo "  (영상이 이보다 크면 Web Station → 스크립트 언어 설정 → PHP 프로필에서 올려야 합니다)\n";
+$heic = '안 됨 — Imagick 확장이 꺼져 있습니다';
+if (class_exists('Imagick')) {
+    $heic = '안 됨 — Imagick 은 있으나 HEVC 디코더가 없습니다';
+    $b64 = @file_get_contents(dirname(__FILE__) . '/seed/heic-probe.b64');
+    if ($b64) {
+        try {
+            $im = new Imagick();
+            $im->readImageBlob(base64_decode(trim($b64)));
+            if ($im->getImageWidth() > 0) $heic = '됨 (샘플 변환 성공)';
+            $im->clear();
+        } catch (Exception $e) { $heic .= ' (' . substr($e->getMessage(), 0, 60) . ')'; }
+    }
+}
+echo "아이폰 사진(HEIC) 자동 변환: " . $heic . "\n\n";
 
 $base = dirname(__FILE__);
 $targets = array('.', 'data', 'photos', 'receipts', 'seed');
