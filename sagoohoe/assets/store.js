@@ -29,7 +29,7 @@ window.SG = (function () {
     members: [],
     rules: { chapters: [] },
     history: { meetings: [] },
-    dues: { years: {} },
+    dues: { years: {}, spend: {} },
     expenses: { requests: [], seq: 0 }
   };
 

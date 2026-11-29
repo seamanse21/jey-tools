@@ -12,7 +12,7 @@
   function parseHash() {
     var raw = (location.hash || '#/dues').replace(/^#\/?/, '');
     var bits = raw.split('?');
-    var name = bits[0] || 'dues';
+    var name = bits[0] || 'rules';
     var params = {};
     (bits[1] || '').split('&').forEach(function (kv) {
       if (!kv) return;
@@ -24,13 +24,7 @@
 
   function route() {
     var r = parseHash();
-    if (r.name === 'settings' && !SG.isAdmin()) {
-      view.textContent = '';
-      view.appendChild(h('div.card', h('div.empty', '설정은 운영진만 볼 수 있습니다.')));
-      Array.prototype.forEach.call(tabs.children, function (a) { a.classList.remove('on'); });
-      return;
-    }
-    var fn = PAGES[r.name] || PAGES.dues;
+    var fn = PAGES[r.name] || PAGES.rules;
     Array.prototype.forEach.call(tabs.children, function (a) {
       a.classList.toggle('on', a.getAttribute('href').indexOf('#/' + r.name) === 0);
     });
@@ -149,7 +143,7 @@
         document.body.classList.remove('locked');
         try { localStorage.setItem('sg.lastid', id); } catch (e) { }
         paintMode(); paintRole(); fillMe(); paintLogout();
-        if (!location.hash) location.hash = '#/dues';
+        if (!location.hash) location.hash = '#/rules';
         route();
       } catch (e) {
         errEl.textContent = e.message;
@@ -197,7 +191,7 @@
     paintRole();
     fillMe();
     paintLogout();
-    if (!location.hash) location.hash = '#/dues';
+    if (!location.hash) location.hash = '#/rules';
     route();
     if (!SG.db.members.length) {
       UI.toast('먼저 설정에서 회원을 등록해 주세요', 3500);

@@ -89,7 +89,7 @@ if ($src && isset($src['years'])) foreach ($src['years'] as $book) foreach ($boo
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>회비 가져오기</title>
-<link rel="stylesheet" href="assets/app.css?v=12">
+<link rel="stylesheet" href="assets/app.css?v=13">
 </head>
 <body>
 <main class="view" style="max-width:620px">

@@ -179,6 +179,25 @@ function sg_history_ok($old, $new) {
     return true;
 }
 
+/* 회원이 보낸 회원 명단은 연락처·은행·계좌·메모만 바뀐 것이어야 한다.
+   이름·활동·가입일을 바꾸거나 사람을 넣고 빼는 건 운영진만. */
+function sg_members_ok($old, $new) {
+    if (!is_array($old) || !is_array($new)) return false;
+    if (count($old) !== count($new)) return false;
+    $free = array('phone', 'bank', 'account', 'memo');
+    $byId = array();
+    foreach ($old as $m) { if (isset($m['id'])) $byId[$m['id']] = $m; }
+    foreach ($new as $m) {
+        if (!isset($m['id']) || !isset($byId[$m['id']])) return false;
+        $o = $byId[$m['id']];
+        $a = $m; $b = $o;
+        foreach ($free as $k) { unset($a[$k]); unset($b[$k]); }
+        ksort($a); ksort($b);
+        if (json_encode($a) !== json_encode($b)) return false;
+    }
+    return true;
+}
+
 /* 회원이 보낸 정산 신청은 자기 신청을 쓰고 제출하는 것까지만 */
 function sg_expenses_ok($old, $new) {
     $locked = array('승인', '지급완료');                     // 처리된 건은 손 못 댐
@@ -391,12 +410,13 @@ if (isset($_GET['store'])) {
     if ($parsed === null && trim($raw) !== 'null') fail('JSON 형식이 아닙니다.');
 
     /* 여기서부터 쓰기 — 운영진만 고칠 수 있는 것들을 가린다 */
-    $label = array('settings' => '설정 변경', 'members' => '회원 명단 변경',
-                   'rules' => '회칙 수정', 'dues' => '회비 입력');
+    $label = array('settings' => '설정 변경', 'rules' => '회칙 수정', 'dues' => '회비 입력');
     if (isset($label[$name])) sg_need_admin($conf, $label[$name]);
     if (sg_role($conf) !== 'admin') {
         $cur = is_file($file) ? json_decode((string)@file_get_contents($file), true) : array();
         if (!is_array($cur)) $cur = array();
+        if ($name === 'members' && !sg_members_ok($cur, $parsed))
+            out(array('ok' => false, 'error' => '회원 명단은 운영진만 고칠 수 있습니다. 회원은 연락처·은행·계좌·메모만 바꿀 수 있습니다.', 'role' => 'member'), 403);
         if ($name === 'history' && !sg_history_ok($cur, $parsed))
             out(array('ok' => false, 'error' => '모임 기록은 운영진만 고칠 수 있습니다. 회원은 사진만 올릴 수 있습니다.', 'role' => 'member'), 403);
         if ($name === 'expenses' && !sg_expenses_ok($cur, $parsed))

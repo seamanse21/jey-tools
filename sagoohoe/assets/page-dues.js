@@ -29,6 +29,15 @@
   function monthTotal(year, m) {
     return SG.db.members.reduce(function (s, mb) { return s + cellAmt(year, mb.id, m); }, 0);
   }
+  function spendOf(year) {
+    var sp = SG.db.dues.spend || (SG.db.dues.spend = {});
+    if (!sp[String(year)]) sp[String(year)] = { summer: 0, winter: 0, etc: 0, note: '' };
+    return sp[String(year)];
+  }
+  function spendSum(year) {
+    var s = spendOf(year);
+    return (+s.summer || 0) + (+s.winter || 0) + (+s.etc || 0);
+  }
   function grandTotal() {
     var t = 0, years = SG.db.dues.years;
     for (var y in years) for (var mid in years[y]) for (var m in years[y][mid]) t += +years[y][mid][m] || 0;
@@ -38,7 +47,9 @@
   window.PAGES = window.PAGES || {};
   window.PAGES.dues = function (view, params) {
     var now = new Date();
-    var members = SG.db.members;
+    var members = SG.db.members.slice().sort(function (a, b) {
+      return String(a.name || '').localeCompare(String(b.name || ''), 'ko');
+    });
     var startY = +SG.db.settings.startYear || 2006;
     var year = +(params.y || sessionStorage.getItem('sg.year') || now.getFullYear());
     if (year < startY) year = startY;
@@ -246,6 +257,59 @@
       UI.copy(lines.join('\n'));
     }
 
+    /* ── 그 해 모임에 쓴 돈 ── */
+    (function () {
+      var sp = spendOf(year);
+      var card = h('div.card');
+      card.appendChild(h('div.spread',
+        h('h2', { text: year + '년 모임 지출' }),
+        h('span.tiny.muted', { text: admin ? '여름·겨울 모임에서 쓴 금액을 적어 두세요' : '운영진이 기록합니다' })));
+
+      var line = h('div.grid.g3', { style: 'margin-top:10px' });
+      function paint() {
+        line.textContent = '';
+        /* 아래 연도별 누적표의 지출 줄도 같이 고친다 */
+        var cell = view.querySelector('[data-spend="' + year + '"]');
+        if (cell) {
+          var v = spendSum(year);
+          cell.textContent = v ? '−' + UI.num(v) : '·';
+          cell.className = v ? '' : 'muted';
+        }
+        var tcell = view.querySelector('[data-spend-total]');
+        if (tcell) {
+          var ysAll = Object.keys(SG.db.dues.years || {});
+          var st = ysAll.reduce(function (s, y) { return s + spendSum(+y); }, 0);
+          tcell.textContent = st ? '−' + UI.num(st) : '·';
+        }
+        var income = members.reduce(function (s, m) { return s + memberTotal(year, m.id); }, 0);
+        [UI.stat('여름 모임', UI.money(sp.summer)),
+         UI.stat('겨울 모임', UI.money(sp.winter)),
+         UI.stat('기타 지출', UI.money(sp.etc)),
+         UI.stat('그 해 남은 돈', UI.money(income - spendSum(year)), '회비 ' + UI.money(income) + ' − 지출 ' + UI.money(spendSum(year)))
+        ].forEach(function (x) { line.appendChild(x); });
+      }
+      paint();
+      card.appendChild(line);
+
+      if (admin) {
+        var mk = function (key, label, hint) {
+          var i = h('input', { type: 'number', value: sp[key] || '', placeholder: '0',
+            oninput: function () { sp[key] = UI.parseNum(i.value); SG.save('dues'); paint(); } });
+          return UI.field(label, i, hint);
+        };
+        var noteI = h('input', { value: sp.note || '', placeholder: '예: 여름 고흥 1박2일 · 겨울 무주',
+          oninput: function () { sp.note = noteI.value; SG.save('dues'); } });
+        card.appendChild(h('div.grid.g2', { style: 'margin-top:12px' },
+          mk('summer', '여름 모임 지출 (원)', '7월 첫째 주 모임'),
+          mk('winter', '겨울 모임 지출 (원)', '11월 셋째 주 정기총회'),
+          mk('etc', '기타 지출 (원)', '경조사·임시모임 등'),
+          UI.field('메모', noteI)));
+      } else if (sp.note) {
+        card.appendChild(h('p.small.muted', { style: 'margin-top:10px', text: sp.note }));
+      }
+      view.appendChild(card);
+    })();
+
     /* ── 연도별 누적 ── */
     var ys = Object.keys(SG.db.dues.years).sort();
     if (ys.length) {
@@ -264,11 +328,19 @@
         b2.appendChild(row);
       });
       t2.appendChild(b2);
-      t2.appendChild(h('tfoot', h('tr', h('td.name', { text: '연 합계' }),
-        ys.map(function (y) {
-          return h('td', { text: UI.num(MONTHS.reduce(function (s, m) { return s + monthTotal(+y, m); }, 0)) });
-        }),
-        h('td', { text: UI.num(grandTotal()) }))));
+      var spendTotal = ys.reduce(function (s, y) { return s + spendSum(+y); }, 0);
+      t2.appendChild(h('tfoot',
+        h('tr', h('td.name', { text: '연 합계' }),
+          ys.map(function (y) {
+            return h('td', { text: UI.num(MONTHS.reduce(function (s, m) { return s + monthTotal(+y, m); }, 0)) });
+          }),
+          h('td', { text: UI.num(grandTotal()) })),
+        h('tr', h('td.name', { text: '모임 지출' }),
+          ys.map(function (y) {
+            var v = spendSum(+y);
+            return h('td', { 'data-spend': y, class: v ? '' : 'muted', text: v ? '−' + UI.num(v) : '·' });
+          }),
+          h('td', { 'data-spend-total': '1', text: spendTotal ? '−' + UI.num(spendTotal) : '·' }))));
       view.appendChild(h('div.card',
         h('h2', { text: '연도별 누적' }),
         h('div.scroll', t2)

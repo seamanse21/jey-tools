@@ -3,14 +3,106 @@
   var h = UI.h;
 
   window.PAGES = window.PAGES || {};
+  /* 회원이 스스로 고치는 칸 — 연락처·은행·계좌번호 */
+  function personalFields(m, onsave) {
+    var phoneI = h('input', { value: m.phone || '', placeholder: '010-0000-0000', inputmode: 'tel',
+      oninput: function () { m.phone = phoneI.value; onsave(); } });
+    var bankI = h('input', { value: m.bank || '', placeholder: '예: 농협',
+      oninput: function () { m.bank = bankI.value; onsave(); } });
+    var accI = h('input', { value: m.account || '', placeholder: '예: 352-0000-0000-00',
+      oninput: function () { m.account = accI.value; onsave(); } });
+    var memoI = h('input', { value: m.memo || '', placeholder: '하고 싶은 말, 사는 곳 등',
+      oninput: function () { m.memo = memoI.value; onsave(); } });
+    return h('div.grid.g2',
+      UI.field('연락처', phoneI),
+      UI.field('은행', bankI),
+      UI.field('계좌번호', accI, '회비·정산금을 받을 계좌'),
+      UI.field('메모', memoI));
+  }
+
+  /* 모두가 보는 연락처·계좌 목록 */
+  function contactCard() {
+    var members = SG.db.members;
+    var card = h('div.card', h('h2', { text: '회원 연락처 · 계좌' }));
+    var holder = h('div.scroll');
+    function draw() {
+    holder.textContent = '';
+    var t = h('table');
+    t.appendChild(h('thead', h('tr',
+      h('th.name', { text: '이름' }), h('th', { text: '연락처' }),
+      h('th', { text: '은행' }), h('th', { text: '계좌번호' }))));
+    var b = h('tbody');
+    members.slice().sort(function (x, y) {
+      return String(x.name || '').localeCompare(String(y.name || ''), 'ko');
+    }).forEach(function (m) {
+      var acc = m.account || '';
+      b.appendChild(h('tr',
+        h('td.name', { text: m.name || '' }),
+        h('td', { text: m.phone || '-' }),
+        h('td', { text: m.bank || '-' }),
+        h('td', acc
+          ? h('button.link', { text: acc, title: '눌러서 복사', onclick: function () { UI.copy(acc); } })
+          : h('span.muted', { text: '-' }))));
+    });
+    t.appendChild(b);
+    holder.appendChild(t);
+    }
+    draw();
+    card.appendChild(holder);
+    card.appendChild(h('p.tiny.muted', { style: 'margin-top:8px', text: '계좌번호를 누르면 복사됩니다. 각자 “내 정보”에서 직접 채워 주세요.' }));
+    card.refresh = draw;
+    return card;
+  }
+
+  /* 회원 본인이 자기 칸만 고치는 카드 */
+  function myInfoCard(onchange) {
+    var members = SG.db.members;
+    var card = h('div.card');
+    var body = h('div');
+    card.appendChild(h('h2', { text: '내 정보' }));
+    card.appendChild(h('p.small.muted', { style: 'margin:0 0 10px',
+      text: '이름을 고르고 연락처와 계좌번호를 직접 적어 주세요. 다른 사람이 볼 수 있습니다.' }));
+
+    var cur = sessionStorage.getItem('sg.me') || '';
+    var pick = UI.select([{ value: '', label: '이름을 고르세요' }]
+      .concat(members.map(function (x) { return { value: x.id, label: x.name }; })), cur,
+      function (v) {
+        sessionStorage.setItem('sg.me', v);
+        try { localStorage.setItem('sg.me', v); } catch (e) { }
+        var sel = document.getElementById('me');
+        if (sel) sel.value = v;
+        draw();
+      });
+    card.appendChild(UI.field('나', pick));
+    card.appendChild(body);
+
+    function draw() {
+      body.textContent = '';
+      var id = sessionStorage.getItem('sg.me') || '';
+      var m = members.filter(function (x) { return x.id === id; })[0];
+      if (!m) {
+        body.appendChild(h('div.empty.small', '위에서 이름을 먼저 고르세요.'));
+        return;
+      }
+      body.appendChild(h('div', { style: 'margin-top:10px' },
+        personalFields(m, function () { SG.save('members'); if (onchange) onchange(); })));
+      body.appendChild(h('p.tiny.muted', { style: 'margin-top:8px', text: '적는 대로 바로 저장됩니다.' }));
+    }
+    draw();
+    return card;
+  }
+
   window.PAGES.settings = function (view) {
     if (!SG.isAdmin()) {
-      view.appendChild(h('div.card', h('div.empty', '설정은 운영진만 볼 수 있습니다.')));
+      var contact = contactCard();
+      view.appendChild(myInfoCard(contact.refresh));
+      view.appendChild(contact);
       return;
     }
     var s = SG.db.settings;
     var members = SG.db.members;
     var S = function (k) { SG.save(k || 'settings'); };
+    var adminContact = contactCard();
 
     /* ── 회원 ── */
     var mWrap = h('div');
@@ -30,7 +122,7 @@
         mWrap.appendChild(h('div.item',
           h('div.grid', { style: 'grid-template-columns:1fr 150px 90px auto;gap:8px;align-items:end' },
             UI.field('이름', nameI),
-            UI.field('가입일', joinI),
+            UI.field('가입일', joinI, '비워두면 제한 없음'),
             h('div', h('label.f', { text: '활동' }), h('label.row.small', activeC, ' 활동중')),
             h('div', h('label.f', { text: ' ' }), h('div.row',
               h('button.btn.sm', { text: '↑', disabled: i === 0, onclick: function () { swap(i, -1); } }),
@@ -42,7 +134,11 @@
                   }, '삭제');
                 }
               })))
-          )));
+          ),
+          h('div', { style: 'margin-top:10px' }, personalFields(m, function () {
+            SG.save('members');
+            if (adminContact && adminContact.refresh) adminContact.refresh();
+          }))));
       });
       function swap(i, d) { var t = members[i]; members[i] = members[i + d]; members[i + d] = t; SG.save('members'); drawMembers(); }
     }
@@ -150,5 +246,7 @@
         h('button.btn.sm', { text: '전체 백업 내려받기', onclick: function () { document.getElementById('btn-export').click(); } }),
         h('button.btn.sm', { text: '백업 불러오기', onclick: function () { document.getElementById('btn-import').click(); } })),
       h('p.tiny.muted', { style: 'margin-top:10px', text: '사진·영수증은 나스 저장일 때 photos/ receipts/ 폴더에 들어갑니다. 브라우저 저장일 때는 작게 줄여 브라우저 안에 넣어 두므로, 오래 보관할 자료는 나스 저장으로 쓰세요.' })));
+
+    view.appendChild(adminContact);
   };
 })();
