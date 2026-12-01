@@ -2,7 +2,7 @@
  * 과거 모임도 연도만 알면 등록할 수 있다 (날짜는 비워둬도 된다). */
 (function () {
   var h = UI.h;
-  var SEASONS = ['여름(7월 첫째주)', '겨울(11월 셋째주)', '임시모임'];
+  var SEASONS = ['여름 모임', '겨울 모임', '임시 모임'];
   var VOTES = ['찬성', '반대', '기권'];
 
   function name(mid) {
@@ -20,8 +20,29 @@
   }
   function officerName(mid) { return mid ? name(mid) : '-'; }
   function yearOf(m) { return +m.year || +String(m.date || '').slice(0, 4) || 0; }
-  function sortKey(m) {
-    return String(yearOf(m) || 0) + '-' + (m.date || '0000-00-00') + '-' + (m.season || '');
+  /* 여름 0 · 겨울 1 · 임시 2 · 그 밖 3. 옛 이름(여름(7월 첫째주) 등)도 같이 걸린다. */
+  function seasonRank(m) {
+    var t = String(m.season || '');
+    if (t.indexOf('여름') >= 0) return 0;
+    if (t.indexOf('겨울') >= 0) return 1;
+    if (t.indexOf('임시') >= 0) return 2;
+    return 3;
+  }
+  /* 최신 해가 위, 한 해 안에서는 여름 → 겨울 → 임시, 같은 구분이면 먼저 열린 날이 위 */
+  function byOrder(a, b) {
+    var d = yearOf(b) - yearOf(a);
+    if (d) return d;
+    d = seasonRank(a) - seasonRank(b);
+    if (d) return d;
+    return String(a.date || '').localeCompare(String(b.date || ''));
+  }
+  /* 날짜(없으면 연도)가 가장 늦은 모임 */
+  function latest(list) {
+    return list.slice().sort(function (a, b) {
+      var d = yearOf(b) - yearOf(a);
+      if (d) return d;
+      return String(b.date || '').localeCompare(String(a.date || ''));
+    })[0];
   }
   function tally(ag) {
     var t = { 찬성: 0, 반대: 0, 기권: 0 };
@@ -66,7 +87,7 @@
       UI.stat('기록된 모임', total + '회'),
       UI.stat('평균 참석', avg + '명', '전체 ' + members.length + '명 중'),
       UI.stat('안건', agCount + '건', '가결 ' + passed + '건'),
-      UI.stat('사진 · 영상', photoCount + '개', total ? '최근 ' + whenText(sorted()[0]) : '')
+      UI.stat('사진 · 영상', photoCount + '개', total ? '최근 ' + whenText(latest(H.meetings)) : '')
     ));
 
     view.appendChild(h('div.card', h('div.spread',
@@ -78,7 +99,7 @@
     )));
 
     function sorted() {
-      return H.meetings.slice().sort(function (a, b) { return sortKey(b).localeCompare(sortKey(a)); });
+      return H.meetings.slice().sort(byOrder);
     }
 
     var list = h('div');

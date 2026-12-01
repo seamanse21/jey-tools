@@ -433,6 +433,28 @@ if (isset($_GET['store'])) {
         $data = json_decode($raw, true);
         if ($data === null && trim($raw) !== 'null') fail('저장된 파일이 깨졌습니다: ' . $name . '.json', 500);
 
+        /* 모임 구분의 옛 이름(여름(7월 첫째주) 등)을 새 이름으로 한 번 정리한다 */
+        if ($name === 'history' && isset($data['meetings']) && is_array($data['meetings'])) {
+            $map = array('여름' => '여름 모임', '겨울' => '겨울 모임', '임시' => '임시 모임');
+            $hit = false;
+            foreach ($data['meetings'] as $i => $mt) {
+                $se = isset($mt['season']) ? (string)$mt['season'] : '';
+                foreach ($map as $key => $want) {
+                    if ($se !== '' && $se !== $want && strpos($se, $key) !== false) {
+                        $data['meetings'][$i]['season'] = $want;
+                        $hit = true;
+                        break;
+                    }
+                }
+            }
+            if ($hit) {
+                $bak = $dataDir . '/_backup';
+                if (!is_dir($bak)) @mkdir($bak, 0775, true);
+                @copy($file, $bak . '/history-구분이름-' . date('Ymd-His') . '.json');
+                @file_put_contents($file, enc($data));
+            }
+        }
+
         /* 회칙이 옛 형식(조항 목록 + 버전 스냅샷)이면 새 형식(장/조/줄)으로 한 번 갈아끼운다 */
         if ($name === 'rules' && is_array($data) && !isset($data['chapters'])) {
             $seedFile = $base . '/seed/seed.json';
