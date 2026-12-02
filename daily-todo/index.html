@@ -70,8 +70,8 @@
   #dateLabel b{display:block;font-size:1.25rem;color:var(--ink)}
 
   /* ---------- 목록 (열을 맞춘 표) ---------- */
-  .tbl{--cols:74px 36px minmax(130px,1fr) 104px 258px}
-  .tbl.parented{--cols:74px 36px minmax(130px,1fr) 104px 258px 128px}
+  .tbl{--cols:52px minmax(130px,1fr) 104px 258px}
+  .tbl.parented{--cols:52px minmax(130px,1fr) 104px 258px 128px}
   .rowhead{display:grid;grid-template-columns:var(--cols);align-items:center;
     padding:9px 14px;border-bottom:2px solid var(--line);background:var(--soft)}
   .rowhead span{font-size:.82rem;font-weight:800;color:var(--muted);letter-spacing:.02em}
@@ -83,10 +83,6 @@
   .row > *{display:flex;align-items:center;padding:10px 0}
   .row .c{border-left:1px solid var(--line);padding-left:12px}
   .row.done .txt,.row.done .no,.row.done .mins{color:var(--muted)}
-  .kind{justify-content:center;padding-left:14px}
-  .kind b{font-size:.8rem;font-weight:800;padding:5px 9px;border-radius:8px;white-space:nowrap;
-    background:rgba(47,111,237,.13);color:var(--accent)}
-  .kind b.one{background:rgba(224,123,26,.15);color:var(--doing)}
   .no{justify-content:flex-end;padding-right:14px;font-weight:800;font-size:1.25rem;
     color:var(--muted);font-variant-numeric:tabular-nums}
   .txt{min-width:0;font-weight:600;font-size:1.45rem;line-height:1.3;
@@ -167,8 +163,8 @@
 
   /* ---------- 좁은 화면 (부모 폰) ---------- */
   @media (max-width:1150px){
-    .tbl{--cols:66px 32px minmax(110px,1fr) 92px 228px}
-    .tbl.parented{--cols:66px 32px minmax(110px,1fr) 92px 228px 120px}
+    .tbl{--cols:44px minmax(110px,1fr) 92px 228px}
+    .tbl.parented{--cols:44px minmax(110px,1fr) 92px 228px 120px}
     .txt{font-size:1.25rem}
     .pbtn{padding:10px 8px;font-size:.98rem}
     .mins{font-size:1rem;padding:9px 10px}
@@ -189,7 +185,6 @@
     .row{padding:12px 14px;gap:8px}
     .row > *{padding:0}
     .row .c{border-left:0;padding-left:0}
-    .kind{justify-content:flex-start;padding-left:0}
     .no{display:none}
     .txt{font-size:1.2rem}
     .prog{flex-wrap:wrap}
@@ -218,7 +213,7 @@
       </div>
 
       <div class="rowhead">
-        <span></span><span></span><span>할 일</span>
+        <span></span><span>할 일</span>
         <span class="c">시간</span><span class="c">진행상황</span>
       </div>
 
@@ -569,13 +564,6 @@ function dayProgress(kid, key){
   list.forEach(it=>{ if(statusOf(kid,key,it.id)==="done") done++; });
   return {n:list.length, done};
 }
-function dowLabel(dows){
-  const d = (dows||[]).slice().sort((a,b)=>a-b);
-  if(d.length === 7) return "매일";
-  if(d.join(",") === "1,2,3,4,5") return "평일";
-  if(d.join(",") === "0,6") return "주말";
-  return d.map(i=>DOW[i]).join("·") || "—";
-}
 function weekStart(key){ const d = parseKey(key); d.setDate(d.getDate()-d.getDay()); return ymd(d); }
 
 function renderTabs(){
@@ -601,12 +589,6 @@ function renderRows(){
     const st = statusOf(curKid, curDate, it.id);
     const row = document.createElement("div");
     row.className = "row" + (st==="done" ? " done" : "");
-
-    const kind = document.createElement("span"); kind.className = "kind";
-    const kb = document.createElement("b");
-    kb.textContent = dowLabel(it.dows);
-    if((it.dows||[]).length === 1) kb.className = "one";
-    kind.appendChild(kb); row.appendChild(kind);
 
     const no = document.createElement("span");
     no.className = "no"; no.textContent = (i+1);
