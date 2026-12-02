@@ -118,6 +118,7 @@
   #tHint{display:block;font-size:.76rem;font-weight:700;color:var(--muted);margin-top:4px;white-space:nowrap}
   .chips{display:flex;gap:7px;flex-wrap:wrap;justify-content:center}
   .chip{padding:9px 12px;border-radius:999px;background:var(--soft);font-weight:700;font-size:.95rem}
+  .chip.reset{background:transparent;border:1px solid var(--line);color:var(--muted)}
   .chip:active{transform:scale(.94)}
   @keyframes ring{0%,100%{box-shadow:0 0 0 0 rgba(224,123,26,0)}50%{box-shadow:0 0 0 14px rgba(224,123,26,.35)}}
   #timerCard.ringing{animation:ring 1s ease-in-out infinite}
@@ -713,6 +714,12 @@ let tTotal = 0, tLeft = 0, tRunning = false, tTick = null, wakeLock = null, audi
   b.onclick = ()=>{ setTimer(m); startTimer(); };
   $("chips").appendChild(b);
 });
+(function resetChip(){            // 가운데 길게 누르기로도 되지만, 보이는 단추가 있어야 쓴다
+  const b = document.createElement("button");
+  b.className = "chip reset"; b.textContent = "↺ 초기화";
+  b.onclick = ()=>{ pauseTimer(); setTimer(0); };
+  $("chips").appendChild(b);
+})();
 
 function paintTimer(){
   const mm = Math.floor(tLeft/60), ss = tLeft%60;
