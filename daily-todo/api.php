@@ -27,7 +27,11 @@ function out(int $code, array $obj): void {
 if (!is_file($tokenFile)) {
     out(500, ['error' => 'setup', 'message' => 'token.txt 가 없습니다. 같은 폴더에 만들어 주세요.']);
 }
-$token = trim((string)file_get_contents($tokenFile));
+// 윈도우 메모장이 UTF-8 로 저장하면 파일 앞에 보이지 않는 BOM 을 붙인다.
+// 그대로 두면 암호가 영영 안 맞으므로 떼어 낸다. 줄바꿈·공백도 같이 정리한다.
+$token = (string)file_get_contents($tokenFile);
+if (substr($token, 0, 3) === "\xEF\xBB\xBF") { $token = substr($token, 3); }
+$token = trim($token);
 if ($token === '') {
     out(500, ['error' => 'setup', 'message' => 'token.txt 가 비어 있습니다.']);
 }

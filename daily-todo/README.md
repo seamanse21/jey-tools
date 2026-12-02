@@ -41,7 +41,12 @@ web/todo/api.php
 web/todo/token.txt
 ```
 
+만드는 법 — 윈도우 **메모장**에 암호 한 줄만 적고 `token.txt` 로 저장한 뒤,
+File Station 에서 그 폴더로 **업로드**하면 된다. (File Station 에는 글자 파일을
+바로 만드는 기능이 없다.)
+
 > 이 파일이 없으면 앱이 "token.txt 가 없습니다" 라고 알려 준다.
+> 메모장이 UTF-8 로 저장할 때 붙이는 BOM 과 줄바꿈은 `api.php` 가 알아서 떼어 낸다.
 
 ### 4. 폴더 권한
 
