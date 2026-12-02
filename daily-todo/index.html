@@ -154,6 +154,10 @@
   .sbtn.ghost{background:var(--soft);color:var(--ink)}
   .sbtn:active{transform:scale(.97)}
   .err{color:var(--warn);font-weight:700;font-size:.88rem;margin:0 0 12px}
+  .minpick{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+  .minpick button{padding:10px 13px;border-radius:10px;background:var(--bg);border:1px solid var(--line);
+    font-weight:700;font-size:1rem;color:var(--muted)}
+  .minpick button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
   .dowpick{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:8px}
   .dowpick button{height:52px;border-radius:11px;background:var(--bg);border:1px solid var(--line);
     font-weight:800;font-size:1.05rem;color:var(--muted)}
@@ -297,7 +301,10 @@
     <h2 id="editTitle">할 일</h2>
     <p id="editDesc"></p>
     <label class="f">할 일<input type="text" id="editText" maxlength="40" autocomplete="off"></label>
-    <label class="f">목표 시간 (분)<input type="number" id="editMins" min="0" max="240" step="5" inputmode="numeric"></label>
+    <div class="f">목표 시간
+      <div class="minpick" id="editMinChips"></div>
+      <input type="number" id="editMins" min="0" max="240" inputmode="numeric" placeholder="직접 입력 (분)">
+    </div>
     <div class="f">무슨 요일에
       <div class="dowpick" id="editDows"></div>
       <div class="srow" style="margin-top:8px">
@@ -867,6 +874,18 @@ $("addItem").onclick = ()=>openEdit(null);
 
 /* ---- 편집 ---- */
 let editItem = null, editDows = [];
+const MINCHIPS = [0,5,10,15,20,30,45,60];
+function paintMins(){
+  const v = parseInt($("editMins").value,10);
+  const host = $("editMinChips"); host.innerHTML = "";
+  MINCHIPS.forEach(m=>{
+    const b = document.createElement("button"); b.type = "button";
+    b.textContent = m ? m+"분" : "없음";
+    b.setAttribute("aria-pressed", (m === (v||0)) ? "true" : "false");
+    b.onclick = ()=>{ $("editMins").value = m ? m : ""; paintMins(); };
+    host.appendChild(b);
+  });
+}
 function paintDows(){
   const host = $("editDows"); host.innerHTML = "";
   for(let i=0;i<7;i++){
@@ -889,10 +908,23 @@ function openEdit(item){
   $("editText").value = item ? (item.text||"") : "";
   $("editMins").value = item ? (item.mins||"") : "";
   $("editDel").classList.toggle("hide", !item);
-  paintDows();
+  paintMins(); paintDows();
   $("editVeil").classList.remove("hide");
   setTimeout(()=>$("editText").focus(), 30);
 }
+// 칸을 누르면 들어 있던 값을 통째로 고른다.
+// 안 그러면 20 에 35 를 치면 2035 가 되어 버린다.
+// focus 때 select() 만 하면 곧이어 오는 mouseup 이 선택을 풀어 버리므로, 그 한 번을 막는다.
+function selectOnTap(el){
+  let armed = false;
+  const pick = ()=>{ try{ el.select(); }catch(e){} };
+  el.addEventListener("focus", ()=>{ armed = true; setTimeout(()=>{ if(armed) pick(); }, 0); });
+  el.addEventListener("mouseup", e=>{ if(armed){ e.preventDefault(); armed = false; pick(); } });
+  el.addEventListener("touchend", ()=>{ if(armed){ armed = false; setTimeout(pick, 0); } });
+  el.addEventListener("blur", ()=>{ armed = false; });
+}
+["editMins","editText"].forEach(id=>selectOnTap($(id)));
+$("editMins").addEventListener("input", paintMins);
 $("dowAll").onclick  = ()=>{ editDows = [0,1,2,3,4,5,6]; paintDows(); };
 $("dowWeek").onclick = ()=>{ editDows = [1,2,3,4,5]; paintDows(); };
 $("dowEnd").onclick  = ()=>{ editDows = [0,6]; paintDows(); };
