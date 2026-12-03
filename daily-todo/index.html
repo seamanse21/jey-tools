@@ -366,6 +366,7 @@
       <button class="sbtn ghost" id="cfgPin">PIN 바꾸기</button>
       <button class="sbtn ghost" id="cfgLock">이 기기를 아이 전용으로</button>
       <button class="sbtn ghost" id="cfgUnlock">기기 고정 풀기</button>
+      <button class="sbtn ghost" id="cfgUnparent">이 기기 부모 고정 풀기</button>
       <button class="sbtn ghost" id="cfgToken">접속 암호 다시 넣기</button>
       <button class="sbtn" id="cfgClose">닫기</button>
     </div>
@@ -378,7 +379,8 @@
 const $ = id => document.getElementById(id);
 const now = () => Date.now();
 const KIDS = [{id:"hwichan", name:"휘찬"}, {id:"hwamin", name:"화민"}];
-const LS = {token:"dtd.token", doc:"dtd.doc", rev:"dtd.rev", kid:"dtd.lockKid", tab:"dtd.tab"};
+const LS = {token:"dtd.token", doc:"dtd.doc", rev:"dtd.rev", kid:"dtd.lockKid", tab:"dtd.tab",
+            parentDev:"dtd.parentDev"};
 const API = "./api.php";
 const DOW = ["일","월","화","수","목","금","토"];
 
@@ -568,6 +570,7 @@ async function push(){
    ============================================================ */
 let parentMode = false;
 let lockedKid = null;                       // 아이 전용 기기면 그 아이 id
+let parentDev = false;                      // 부모 기기(?parent=1)면 PIN 없이 바로 부모 모드
 let curKid = KIDS[0].id;
 let curDate = todayKey();
 let calMonth = curDate.slice(0,7);
@@ -576,7 +579,8 @@ let idleTimer = null;
 function isChild(){ return !parentMode; }
 function armIdle(){
   clearTimeout(idleTimer);
-  if(parentMode) idleTimer = setTimeout(()=>setParent(false), 3*60*1000);
+  // 부모 기기에서는 저절로 빠져나가지 않는다. 아이가 만질 일이 없는 폰·PC 다.
+  if(parentMode && !parentDev) idleTimer = setTimeout(()=>setParent(false), 3*60*1000);
 }
 function setParent(on){
   parentMode = on;
@@ -989,6 +993,7 @@ $("editDel").onclick = ()=>{
 /* ---- PIN ---- */
 let pinAfter = null;
 function askPin(){
+  if(parentDev && !pinAfter){ setParent(true); return; }   // 부모 기기는 그냥 들어간다
   const has = DOC.pin && DOC.pin.v;
   $("pinTitle").textContent = has ? "부모 모드" : "PIN 정하기";
   $("pinDesc").textContent  = has ? "PIN 네 자리를 넣으세요." : "처음입니다. 쓸 PIN 네 자리를 정해 주세요.";
@@ -1015,9 +1020,11 @@ $("title").addEventListener("dblclick", ()=>{ if(parentMode) openCfg(); });
 function openCfg(){
   $("cfgInfo").innerHTML = "이 기기: <b>" + (lockedKid
       ? (KIDS.find(k=>k.id===lockedKid)||{}).name + " 전용"
+      : parentDev ? "부모 기기 (PIN 없이 바로 수정)"
       : "부모용 (둘 다 보임)") + "</b>";
   $("cfgLock").classList.toggle("hide", !!lockedKid);
   $("cfgUnlock").classList.toggle("hide", !lockedKid);
+  $("cfgUnparent").classList.toggle("hide", !parentDev);
   $("cfgVeil").classList.remove("hide");
 }
 $("cfgClose").onclick = ()=>$("cfgVeil").classList.add("hide");
@@ -1034,6 +1041,11 @@ $("cfgUnlock").onclick = ()=>{
   lockedKid = null;
   try{ localStorage.removeItem(LS.kid); }catch(e){}
   $("cfgVeil").classList.add("hide"); render();
+};
+$("cfgUnparent").onclick = ()=>{
+  parentDev = false;
+  try{ localStorage.removeItem(LS.parentDev); }catch(e){}
+  $("cfgVeil").classList.add("hide"); setParent(false);
 };
 $("cfgToken").onclick = ()=>{ $("cfgVeil").classList.add("hide"); askToken(); };
 
@@ -1054,6 +1066,7 @@ $("setupGo").onclick = async ()=>{
   if(r.status !== 200){ $("setupErr").textContent = "서버에 닿지 못했습니다. 주소와 NAS 상태를 확인해 주세요."; $("setupErr").classList.remove("hide"); return; }
   try{ localStorage.setItem(LS.token, TOKEN); }catch(e){}
   $("setup").classList.add("hide"); $("app").classList.remove("hide");
+  setParent(parentDev);          // 암호를 처음 넣는 길로 들어와도 부모 기기면 바로 부모 모드
   await pull();
 };
 $("setupToken").addEventListener("keydown", e=>{ if(e.key==="Enter") $("setupGo").click(); });
@@ -1092,10 +1105,15 @@ window.addEventListener("beforeunload", ()=>{ if(dirty) push(); });
   const qk = q.get("kid");
   if(qk && KIDS.some(k=>k.id===qk)){
     lockedKid = qk;
-    try{ localStorage.setItem(LS.kid, qk); }catch(e){}
+    try{ localStorage.setItem(LS.kid, qk); localStorage.removeItem(LS.parentDev); }catch(e){}
   }else{
     try{ lockedKid = localStorage.getItem(LS.kid) || null; }catch(e){}
     if(lockedKid && !KIDS.some(k=>k.id===lockedKid)) lockedKid = null;
+  }
+  // ?parent=1 로 한 번 열면 이 기기는 부모 기기로 기억한다. 아이 기기 고정이 우선이다.
+  if(!lockedKid){
+    if(q.get("parent") === "1"){ parentDev = true; try{ localStorage.setItem(LS.parentDev,"1"); }catch(e){} }
+    else { try{ parentDev = localStorage.getItem(LS.parentDev) === "1"; }catch(e){} }
   }
   curKid = lockedKid || (()=>{ try{ return localStorage.getItem(LS.tab) || KIDS[0].id; }catch(e){ return KIDS[0].id; } })();
   if(!KIDS.some(k=>k.id===curKid)) curKid = KIDS[0].id;
@@ -1106,7 +1124,7 @@ window.addEventListener("beforeunload", ()=>{ if(dirty) push(); });
   if(!TOKEN){ askToken(); return; }
   $("setup").classList.add("hide");
   $("app").classList.remove("hide");
-  setParent(false);
+  setParent(parentDev);
   setSync("연결 확인 중");
   pull();
 })();

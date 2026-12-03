@@ -2383,7 +2383,7 @@ var qrcode = function() {
   var WHO = [
     {id:"hwichan", nm:"휘찬", grp:"kids",    role:"아이 태블릿 · 진행상황·타이머·달력만", q:"?kid=hwichan"},
     {id:"hwamin",  nm:"화민", grp:"kids",    role:"아이 태블릿 · 진행상황·타이머·달력만", q:"?kid=hwamin"},
-    {id:"parent",  nm:"부모님", grp:"parents", role:"폰·PC · 둘 다 보이고 수정 가능", q:""}
+    {id:"parent",  nm:"부모님", grp:"parents", role:"폰·PC · 열면 바로 수정 가능", q:"?parent=1"}
   ];
 
   function getBase(){ try{ return localStorage.getItem(KEY) || ""; }catch(e){ return ""; } }
