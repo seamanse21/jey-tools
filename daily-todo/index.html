@@ -70,8 +70,8 @@
   #dateLabel b{display:block;font-size:1.25rem;color:var(--ink)}
 
   /* ---------- 목록 (열을 맞춘 표) ---------- */
-  .tbl{--cols:52px minmax(120px,1fr) 104px 236px}
-  .tbl.parented{--cols:52px minmax(120px,1fr) 104px 236px 128px}
+  .tbl{--cols:52px minmax(120px,1fr) 104px 262px}
+  .tbl.parented{--cols:52px minmax(120px,1fr) 104px 262px 128px}
   .rowhead{display:grid;grid-template-columns:var(--cols);align-items:center;
     padding:9px 14px;border-bottom:2px solid var(--line);background:var(--soft)}
   .rowhead span{font-size:.82rem;font-weight:800;color:var(--muted);letter-spacing:.02em}
@@ -142,15 +142,19 @@
     align-items:center;justify-content:center;gap:2px;
     font-size:.8rem;font-weight:700;color:var(--muted);position:relative}
   .cell.inm{color:var(--ink)}
-  .cell[aria-current="true"]{background:var(--soft);outline:2px solid var(--accent)}
+  .cell.part{background:var(--doing);color:#fff}
+  .cell.full{background:var(--done);color:#fff}
+  .cell[aria-current="true"]{outline:2px solid var(--accent);outline-offset:1px}
+  .cell[aria-current="true"]:not(.part):not(.full){background:var(--soft)}
   .cell.today{box-shadow:inset 0 0 0 1.5px var(--accent)}
-  .dot{width:6px;height:6px;border-radius:50%;background:var(--line)}
-  .dot.part{background:var(--doing)}
-  .dot.full{background:var(--done)}
+  .cell.today.part,.cell.today.full{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.75)}
 
   /* ---------- 덮개 ---------- */
-  .veil{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:20px;z-index:60}
-  .sheet{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px;width:100%;max-width:420px;box-shadow:var(--shadow)}
+  /* 화면이 짧으면 시트가 넘친다. flex + margin:auto 라야 위아래가 잘리지 않고 스크롤된다. */
+  .veil{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;padding:16px;z-index:60;
+    overflow:auto;-webkit-overflow-scrolling:touch}
+  .sheet{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;
+    width:100%;max-width:420px;box-shadow:var(--shadow);margin:auto}
   .sheet h2{margin:0 0 6px;font-size:1.15rem}
   .sheet p{margin:0 0 16px;color:var(--muted);font-size:.9rem;line-height:1.7}
   .f{display:block;margin-bottom:12px;font-weight:700;font-size:.85rem;color:var(--muted)}
@@ -176,15 +180,15 @@
 
   /* ---------- 좁은 화면 (부모 폰) ---------- */
   @media (max-width:1150px){
-    .tbl{--cols:44px minmax(100px,1fr) 92px 212px}
-    .tbl.parented{--cols:44px minmax(100px,1fr) 92px 212px 120px}
+    .tbl{--cols:44px minmax(100px,1fr) 92px 238px}
+    .tbl.parented{--cols:44px minmax(100px,1fr) 92px 238px 120px}
     .txt{font-size:1.25rem}
     .pbtn{padding:10px 8px;font-size:.98rem}
     .mins{font-size:1rem;padding:9px 10px}
   }
   @media (max-width:1000px){
-    .tbl{--cols:40px minmax(88px,1fr) 76px 178px}
-    .tbl.parented{--cols:40px minmax(88px,1fr) 76px 178px 100px}
+    .tbl{--cols:40px minmax(84px,1fr) 76px 200px}
+    .tbl.parented{--cols:40px minmax(84px,1fr) 76px 200px 100px}
     .txt{font-size:1.1rem}
     .pbtn{padding:9px 6px;font-size:.88rem}
     .mins{font-size:.92rem;padding:8px 8px}
@@ -197,8 +201,19 @@
     #title{font-size:1.05rem}
     .weekbar{padding:9px 10px;gap:6px}
   }
-  /* 세로가 짧은 태블릿 — 줄 높이와 여백을 줄여 한 화면에 담는다 */
+  /* 세로가 짧은 태블릿 — 편집창도 한 화면에 담기게 줄인다 */
   @media (max-height:620px){
+    .sheet{padding:14px;border-radius:14px}
+    .sheet h2{font-size:1.05rem;margin-bottom:4px}
+    .sheet p{font-size:.82rem;margin-bottom:10px;line-height:1.5}
+    .f{margin-bottom:8px;font-size:.8rem}
+    .f input{padding:10px 12px;font-size:1rem;margin-top:4px}
+    .minpick{margin:6px 0;gap:5px}
+    .minpick button{padding:7px 10px;font-size:.9rem}
+    .dowpick{gap:5px;margin-top:6px}
+    .dowpick button{height:42px;font-size:.95rem}
+    .sbtn{padding:10px 14px}
+    .srow{gap:6px;margin-top:4px}
     body{font-size:19px}
     #app{gap:10px;padding:10px}
     .col{gap:10px}
@@ -654,7 +669,7 @@ function renderRows(){
     cm.appendChild(mins); row.appendChild(cm);
 
     const prog = document.createElement("span"); prog.className = "c prog";
-    [["todo","오늘 할 일"],["doing","하는 중"],["done","끝"]].forEach(([v,label])=>{
+    [["todo","오늘 할 일"],["doing","하는 중"],["done","완료!"]].forEach(([v,label])=>{
       const b = document.createElement("button");
       b.className = "pbtn"; b.dataset.v = v; b.dataset.on = (st===v ? "1" : "0");
       b.textContent = label;
@@ -721,12 +736,13 @@ function renderCal(){
     cell.className = "cell" + (d.getMonth()===m-1 ? " inm" : "") + (key===t ? " today" : "");
     cell.setAttribute("aria-current", key===curDate ? "true" : "false");
     const n = document.createElement("span"); n.textContent = d.getDate();
-    const dot = document.createElement("span"); dot.className = "dot";
     const p = dayProgress(curKid, key);
-    if(p.n && p.done===p.n) dot.classList.add("full");
-    else if(p.done) dot.classList.add("part");
-    else if(!p.n || key > t) dot.style.visibility = "hidden";   // 아직 안 온 날은 비워 둔다
-    cell.append(n, dot);
+    // 다 끝낸 날은 숫자 배경이 초록, 하다 만 날은 주황. 아직 안 온 날은 그대로 둔다.
+    if(key <= t && p.n){
+      if(p.done === p.n) cell.classList.add("full");
+      else if(p.done) cell.classList.add("part");
+    }
+    cell.append(n);
     cell.onclick = ()=>{ curDate = key; calMonth = key.slice(0,7); render(); };
     grid.appendChild(cell);
   }
