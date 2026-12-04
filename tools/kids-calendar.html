@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>영어 달력</title>
+<style>
+  :root{
+    --ink:#1a1a18; --muted:#6b6b66; --line:#d9d8d4; --soft:#f2f1ed;
+    --sun:#c4145b; --sat:#1f5fd0; --accent:#1a7f4b; --paper:#fff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#e9e8e4;color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Segoe UI",system-ui,sans-serif}
+
+  /* ---------- 화면용 막대 ---------- */
+  .bar{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);
+    padding:12px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .bar a{color:var(--muted);text-decoration:none;font-size:.86rem}
+  .bar a:hover{color:var(--ink)}
+  .bar .sp{flex:1}
+  .btn{font:inherit;font-weight:700;font-size:.92rem;padding:9px 15px;border-radius:9px;
+    border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
+  .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-weight:600}
+  .btn:active{transform:scale(.97)}
+  .yr{display:flex;align-items:center;gap:6px}
+  .yr input{font:inherit;font-weight:800;font-size:1.05rem;width:88px;text-align:center;
+    padding:7px 6px;border-radius:9px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+  .hint{color:var(--muted);font-size:.82rem}
+
+  /* ---------- A4 한 장 ---------- */
+  .page{width:210mm;min-height:297mm;margin:16px auto;background:var(--paper);
+    padding:11mm 10mm 9mm;box-shadow:0 2px 18px rgba(0,0,0,.14);
+    display:flex;flex-direction:column}
+
+  .head{display:flex;align-items:baseline;gap:4mm;border-bottom:.7mm solid var(--ink);
+    padding-bottom:2mm;margin-bottom:3.5mm}
+  .head h1{margin:0;font-size:13mm;line-height:1;letter-spacing:-.5mm;font-weight:800}
+  .head .ko{font-size:3.4mm;color:var(--muted);font-weight:700}
+  .head .sp{flex:1}
+  .head .who{font-size:3.2mm;color:var(--muted)}
+  .head .who b{display:inline-block;min-width:26mm;border-bottom:.3mm solid var(--line)}
+
+  /* 12달 */
+  .months{display:grid;grid-template-columns:repeat(4,1fr);gap:4.2mm 3.4mm}
+  .m{break-inside:avoid}
+  .m h2{margin:0 0 1.6mm;font-size:4.6mm;font-weight:800;letter-spacing:-.1mm;
+    display:flex;align-items:baseline;gap:1.4mm}
+  .m h2 i{font-style:normal;font-size:2.8mm;color:var(--muted);font-weight:700}
+  table{width:100%;border-collapse:collapse;table-layout:fixed}
+  th{font-size:2.7mm;font-weight:800;color:var(--muted);padding:.8mm 0;letter-spacing:-.05mm}
+  td{font-size:3.5mm;text-align:center;padding:1.15mm 0;font-variant-numeric:tabular-nums}
+  th.s0,td.s0{color:var(--sun)}
+  th.s6,td.s6{color:var(--sat)}
+  td.off{color:#c9c8c4}
+
+  /* 아래 학습 칸 */
+  .panels{margin-top:auto;padding-top:4mm}
+  .pnl{border:.4mm solid var(--line);border-radius:2.5mm;padding:3mm 3.4mm;margin-top:3mm}
+  .pnl h3{margin:0 0 2mm;font-size:3.4mm;font-weight:800;display:flex;align-items:baseline;gap:1.6mm}
+  .pnl h3 i{font-style:normal;font-size:2.7mm;color:var(--muted);font-weight:700}
+
+  .days{display:grid;grid-template-columns:repeat(7,1fr);gap:1.6mm}
+  .day{text-align:center;border:.3mm solid var(--line);border-radius:1.8mm;padding:1.6mm .5mm}
+  .day b{display:block;font-size:3.6mm;font-weight:800;letter-spacing:-.1mm}
+  .day span{display:block;font-size:2.5mm;color:var(--muted);margin-top:.5mm}
+  .day.s0 b{color:var(--sun)} .day.s6 b{color:var(--sat)}
+
+  .ords{display:grid;grid-template-columns:repeat(11,1fr);gap:1.3mm}
+  .ord{text-align:center;border:.3mm solid var(--line);border-radius:1.6mm;padding:1.3mm .3mm}
+  .ord b{display:block;font-size:3.3mm;font-weight:800;font-variant-numeric:tabular-nums}
+  .ord.key{background:var(--soft);border-color:#bfbeb9}
+  .rule{margin:2.2mm 0 0;font-size:2.7mm;color:var(--muted);line-height:1.6}
+  .rule b{color:var(--ink)}
+
+  .foot{margin-top:3mm;font-size:2.5mm;color:var(--muted);text-align:right}
+
+  /* ---------- 인쇄 ---------- */
+  @page{size:A4 portrait;margin:0}
+  @media print{
+    body{background:#fff}
+    .bar{display:none}
+    .page{width:auto;min-height:auto;margin:0;box-shadow:none;padding:9mm 9mm 7mm}
+  }
+  /* 폰 화면에서만. A4 폭이 CSS 로 794px 이라 screen 을 빼면 인쇄에도 걸려 2쪽이 된다. */
+  @media screen and (max-width:860px){
+    .page{width:auto;min-height:auto}
+    .months{grid-template-columns:repeat(2,1fr)}
+    .ords{grid-template-columns:repeat(8,1fr)}
+  }
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <a href="./index.html">← Jey Tools</a>
+  <span class="sp"></span>
+  <span class="yr">
+    <button class="btn ghost" id="prev" type="button" aria-label="지난해">‹</button>
+    <input type="number" id="year" min="2000" max="2100" step="1" value="2027" aria-label="연도">
+    <button class="btn ghost" id="next" type="button" aria-label="다음해">›</button>
+  </span>
+  <span class="hint">A4 한 장 · 세로</span>
+  <button class="btn" id="print" type="button">🖨 인쇄 / PDF</button>
+</div>
+
+<div class="page" id="page">
+  <div class="head">
+    <h1 id="title">2027</h1>
+    <span class="ko">영어 달력</span>
+    <span class="sp"></span>
+    <span class="who">Name <b>&nbsp;</b></span>
+  </div>
+
+  <div class="months" id="months"></div>
+
+  <div class="panels">
+    <div class="pnl">
+      <h3>Days of the Week <i>요일</i></h3>
+      <div class="days" id="days"></div>
+    </div>
+
+    <div class="pnl">
+      <h3>Dates <i>날짜 — 숫자 뒤에 st · nd · rd · th 를 붙입니다</i></h3>
+      <div class="ords" id="ords"></div>
+      <p class="rule">
+        <b>1st</b> first · <b>2nd</b> second · <b>3rd</b> third — 여기까지만 다르고,
+        <b>4th</b> 부터는 모두 <b>th</b> 입니다. 단, <b>21st · 22nd · 23rd · 31st</b> 는 1·2·3 과 같은 꼴로 돌아갑니다.
+      </p>
+    </div>
+  </div>
+
+  <p class="foot">Today is <span id="sample"></span>.</p>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var MONTHS = ["January","February","March","April","May","June",
+                "July","August","September","October","November","December"];
+  var MONTHS_KO = ["1월","2월","3월","4월","5월","6월","7월","8월","9월","10월","11월","12월"];
+  var DAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+  var DAYS_KO = ["일요일","월요일","화요일","수요일","목요일","금요일","토요일"];
+  var ABBR = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+
+  // 11~13 은 11th·12th·13th 로 예외. 그 밖에는 끝자리 1·2·3 이 st·nd·rd.
+  function ord(n){
+    var t = n % 100;
+    if(t >= 11 && t <= 13) return n + "th";
+    switch(n % 10){
+      case 1: return n + "st";
+      case 2: return n + "nd";
+      case 3: return n + "rd";
+      default: return n + "th";
+    }
+  }
+
+  function monthTable(year, m){
+    var first = new Date(year, m, 1).getDay();
+    var last  = new Date(year, m + 1, 0).getDate();
+    var prevLast = new Date(year, m, 0).getDate();
+    var weeks = Math.ceil((first + last) / 7);
+
+    var box = document.createElement("div"); box.className = "m";
+    var h = document.createElement("h2");
+    h.appendChild(document.createTextNode(MONTHS[m]));
+    var i = document.createElement("i"); i.textContent = MONTHS_KO[m];
+    h.appendChild(i); box.appendChild(h);
+
+    var tb = document.createElement("table");
+    var thead = document.createElement("thead"), tr = document.createElement("tr");
+    for(var d = 0; d < 7; d++){
+      var th = document.createElement("th");
+      th.className = "s" + d; th.textContent = ABBR[d]; tr.appendChild(th);
+    }
+    thead.appendChild(tr); tb.appendChild(thead);
+
+    var tbody = document.createElement("tbody"), n = 1 - first;
+    for(var w = 0; w < weeks; w++){
+      var row = document.createElement("tr");
+      for(var c = 0; c < 7; c++, n++){
+        var td = document.createElement("td");
+        td.className = "s" + c;
+        if(n < 1){ td.textContent = prevLast + n; td.className += " off"; }
+        else if(n > last){ td.textContent = n - last; td.className += " off"; }
+        else td.textContent = n;
+        row.appendChild(td);
+      }
+      tbody.appendChild(row);
+    }
+    tb.appendChild(tbody); box.appendChild(tb);
+    return box;
+  }
+
+  function render(){
+    var year = parseInt($("year").value, 10);
+    if(!(year >= 2000 && year <= 2100)) return;
+    $("title").textContent = year;
+    document.title = year + " 영어 달력";
+
+    var host = $("months"); host.innerHTML = "";
+    for(var m = 0; m < 12; m++) host.appendChild(monthTable(year, m));
+
+    var dh = $("days"); dh.innerHTML = "";
+    for(var d = 0; d < 7; d++){
+      var cell = document.createElement("div"); cell.className = "day s" + d;
+      var b = document.createElement("b"); b.textContent = DAYS[d];
+      var s = document.createElement("span"); s.textContent = DAYS_KO[d];
+      cell.appendChild(b); cell.appendChild(s); dh.appendChild(cell);
+    }
+
+    var oh = $("ords"); oh.innerHTML = "";
+    for(var n = 1; n <= 31; n++){
+      var o = document.createElement("div");
+      o.className = "ord" + ((n <= 3 || n === 21 || n === 22 || n === 23 || n === 31) ? " key" : "");
+      var ob = document.createElement("b"); ob.textContent = ord(n);
+      o.appendChild(ob); oh.appendChild(o);
+    }
+
+    // 보기글 — 오늘이 그 해에 있으면 오늘, 아니면 그 해 1월 1일
+    var t = new Date(), day = (t.getFullYear() === year) ? t : new Date(year, 0, 1);
+    $("sample").textContent = DAYS[day.getDay()] + ", " + MONTHS[day.getMonth()] + " "
+      + ord(day.getDate()) + ", " + day.getFullYear();
+  }
+
+  $("year").addEventListener("input", render);
+  $("prev").onclick = function(){ $("year").value = (parseInt($("year").value,10)||2027) - 1; render(); };
+  $("next").onclick = function(){ $("year").value = (parseInt($("year").value,10)||2027) + 1; render(); };
+  $("print").onclick = function(){ window.print(); };
+  render();
+})();
+</script>
+</body>
+</html>
