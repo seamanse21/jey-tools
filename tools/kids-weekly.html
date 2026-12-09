@@ -1828,6 +1828,29 @@ textarea{resize:vertical;line-height:1.6}
 .guide .reach .url{font-weight:800;color:var(--brand)}
 .guide .reach .ch{border-left:1px solid #ddd9cd;padding-left:5mm;flex:1;display:flex;gap:4mm;align-items:center}
 
+/* 2026-12-09 인쇄 가독성 — 합성 굵기(faux bold) 때문에 글자가 뭉개지던 것을 푼다.
+   주아·고운돋움은 굵기가 하나뿐이라 800/900 을 주면 브라우저가 획을 억지로 불린다.
+   앞쪽 규칙(.sec h3 등)은 뒤쪽 font-weight:900 에 덮여 있었으므로 !important 로 마지막에 확정한다. */
+.paper .title,.flag .nm,.cover .nm,.head,.kicker,.sec h3,.wk h3,.wk .top b,
+.guide h2,.guide h3,.wrap2 h2,.acthead span,.vbox .vh,.fbox .fh,.wordside .fh,
+.numbox .nh,.findbox h5,.qline .t,.oneline p,.recall .t,.fact b,.eng .mean,
+.hanja .ro,.idiom .ro,.wordside .w,.stamp b,.readbox h5,.lookback .lb h4,
+.catbadge,.guide th,.vtable th{font-weight:400 !important}
+/* 고운돋움으로 쓴 강조·소제목: 합성 굵기 대신 가는 외곽선으로 살짝만 진하게 */
+.cols em,.wordside .ex b,.wordbox .ex b,.q .tag,.q .qt,.togo h4,.findbox .kw,
+.numbox .n,.wordbox .w,.wordbox .cap,.sec h3 b,.recall b{
+  font-weight:400 !important;-webkit-text-stroke:.22pt currentColor}
+/* 제목 옆 작은 안내 글(맞으면 O…, 기사에 안 나온 이야기 등)과 본문 속 *강조* */
+.sec h3 small,.fh small,.vh small,.nh small{font-weight:400 !important;font-size:9.4pt}
+.page em{font-style:normal;font-weight:400 !important;-webkit-text-stroke:.22pt currentColor}
+/* 아이가 처음 보는 낱말이 나오는 자리는 한 단계 크게 */
+.sec h3{font-size:13.5pt}
+.wordside .w{font-size:17.5pt}
+.hanja .ro{font-size:13.5pt}
+.eng .mean{font-size:12pt}
+.q .qt{font-size:13pt}
+.qline .t{font-size:1.06em}
+
 @page{size:A4;margin:0}
 @media print{
   body{background:#fff}
