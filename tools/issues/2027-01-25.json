@@ -29,8 +29,8 @@
    "nums": "400번대 | 자연 과학 책의 번호\n800번대 | 문학 책의 번호",
    "searchq": "어린이 도서관 회원증 분류 번호",
    "eng": "borrow | 바로 | 빌리다 | Can I borrow this book?",
-   "photo": "issues/img/2027-01-25-mon.svg",
-   "cap": "출처 · 10분 키즈뉴스"
+   "photo": "issues/img/2027-01-25-mon.jpg",
+   "cap": "책장에서 책을 고르는 손 · 사진 Unsplash"
   },
   {
    "cat": "과학",
@@ -58,8 +58,8 @@
    "nums": "3개 | 오리온 허리띠에 나란히 선 별\n2가지 | 글에 나온 별의 색(붉은색·푸른색)",
    "searchq": "겨울 별자리 오리온자리 찾기",
    "eng": "star | 스타 | 별 | I see a bright star.",
-   "photo": "issues/img/2027-01-25-tue.svg",
-   "cap": "출처 · 10분 키즈뉴스"
+   "photo": "issues/img/2027-01-25-tue.jpg",
+   "cap": "그림 · 10분 키즈뉴스"
   },
   {
    "cat": "인물",
@@ -87,8 +87,8 @@
    "nums": "5살 | 모차르트가 곡을 짓기 시작한 무렵\n600곡 넘게 | 평생 남긴 작품",
    "searchq": "모차르트 작은 별 변주곡",
    "eng": "music | 뮤직 | 음악 | I like his music.",
-   "photo": "issues/img/2027-01-25-wed.svg",
-   "cap": "출처 · 10분 키즈뉴스"
+   "photo": "issues/img/2027-01-25-wed.jpg",
+   "cap": "어린 시절의 모차르트 초상(1763년 무렵) · 퍼블릭 도메인"
   },
   {
    "cat": "문화",
@@ -116,8 +116,8 @@
    "nums": "12마리 | 띠가 되는 동물의 수\n8번째 | 열두 동물 가운데 양의 순서",
    "searchq": "열두 띠 순서 2027 정미년 양의 해",
    "eng": "sheep | 쉽 | 양 | A sheep says baa.",
-   "photo": "issues/img/2027-01-25-thu.svg",
-   "cap": "출처 · 10분 키즈뉴스"
+   "photo": "issues/img/2027-01-25-thu.jpg",
+   "cap": "어미와 새끼 양 · 사진 Martin Pettitt (CC BY 2.0, 일부 잘라 씀)"
   },
   {
    "cat": "마음",
@@ -145,8 +145,8 @@
    "nums": "3가지 | 오늘 저녁에 말해 볼 해낸 일\n2쪽 | 작게 바꾼 읽기 계획의 보기",
    "searchq": "어린이 성취감 칭찬 방법",
    "eng": "proud | 프라우드 | 자랑스러운 | I am proud of you.",
-   "photo": "issues/img/2027-01-25-fri.svg",
-   "cap": "출처 · 10분 키즈뉴스"
+   "photo": "issues/img/2027-01-25-fri.jpg",
+   "cap": "해낸 일에 붙이는 스티커 · 사진 Unsplash"
   }
  ]
 }
