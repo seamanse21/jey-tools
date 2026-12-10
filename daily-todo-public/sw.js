@@ -1,5 +1,5 @@
 // 한 번 열어 두면 인터넷이 없어도 앱이 열리게 하는 캐시. 사용자 기록은 여기에 없고 localStorage 에만 있다.
-const CACHE = "dtdp-v1";
+const CACHE = "dtdp-v2";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./icon-180.png", "./icon-192.png", "./icon-512.png"];
 self.addEventListener("install", e=>{
   e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()));
