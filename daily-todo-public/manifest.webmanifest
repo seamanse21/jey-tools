@@ -1,0 +1,17 @@
+{
+  "name": "Daily To-Do List",
+  "short_name": "Daily To-Do",
+  "description": "요일마다 반복되는 하루 할 일 판. 체크 · 타이머 · 달력 기록. 기록은 내 기기에만 저장됩니다.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101114",
+  "theme_color": "#101114",
+  "lang": "ko",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+    {"src": "icon.svg", "sizes": "any", "type": "image/svg+xml"}
+  ]
+}
