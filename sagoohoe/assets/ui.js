@@ -117,6 +117,62 @@ window.UI = (function () {
     });
     var unit = isPhoto ? '개' : '개';
 
+    /* 같은 모임에 올라 있는 '예전 사진'(미리보기 없는 1600px 판) 중 방금 올린 원본과 같은 사진을 찾는다.
+       지문이 거의 같고(64비트 중 6비트 이하 차이), 가로세로 비율이 같고, 예전 쪽 픽셀이 더 적을 때만 후보. 못 찾으면 null. */
+    async function findOld(info) {
+      var best = null, bestD = 99, tried = 0;
+      for (var k = 0; k < list.length && tried < 80; k++) {
+        var f = list[k];
+        if (!f || f.thumb || !isImgUrl(f.url)) continue;
+        if (opts.canDelete && !opts.canDelete(f)) continue;
+        tried++;
+        var ph = await SG.phash(f.url);
+        if (!ph || !ph.w || !ph.h) continue;
+        var d = SG.hamming(info.hash, ph.hash);
+        var ra = ph.w / ph.h, rb = info.w / info.h;
+        if (d <= 6 && Math.abs(ra - rb) / rb <= 0.02 && ph.w * ph.h < info.w * info.h * 0.95 && d < bestD) {
+          bestD = d; best = { item: f, w: ph.w, h: ph.h, w2: info.w, h2: info.h };
+        }
+      }
+      return best;
+    }
+
+    /* 눈으로 확인받고 바꾼다. 예전 파일은 나스에서 지운다. */
+    function offerReplace(old, up) {
+      return new Promise(function (resolve) {
+        function pic(f, cap) {
+          return h('figure', { style: 'margin:0;flex:1;min-width:0;text-align:center' },
+            h('img', { src: SG.src(f.thumb || f.url), alt: '', style: 'width:100%;max-height:200px;object-fit:contain;border-radius:8px;background:rgba(127,127,127,.12)' }),
+            h('figcaption.tiny.muted', { text: cap, style: 'margin-top:4px' }));
+        }
+        var body = h('div',
+          h('p', { text: '방금 올린 원본과 같은 사진으로 보이는 예전 사진이 있습니다. 원본으로 바꿀까요?', style: 'margin:0 0 10px' }),
+          h('div', { style: 'display:flex;gap:10px' },
+            pic(old.item, '예전 ' + old.w + '×' + old.h + (old.item.by ? ' · ' + old.item.by : '')),
+            pic(up, '원본 ' + old.w2 + '×' + old.h2)),
+          h('p.tiny.muted', { text: '바꾸면 예전 사진은 나스에서 지워지고, 그 자리에 원본이 들어갑니다. 사진이 다르면 "그대로 두기" 를 누르세요.', style: 'margin:10px 0 0' }));
+        var wrap = document.getElementById('modal');
+        var close = modal('같은 사진 찾았어요', body, [
+          { label: '그대로 두기', run: function () { resolve(false); } },
+          { label: '원본으로 바꾸기', cls: 'pri', run: function () { resolve(true); } }
+        ]);
+        wrap.onclick = function (ev) { if (ev.target === wrap) { close(); resolve(false); } };
+      }).then(async function (yes) {
+        if (!yes) return;
+        var at = list.indexOf(old.item), cur = list.indexOf(up);
+        if (at < 0 || cur < 0) return;
+        if (old.item.by) up.by = old.item.by;
+        if (old.item.at) up.at = old.item.at;
+        list.splice(cur, 1);
+        list.splice(at, 1, up);
+        render(); if (onchange) onchange();
+        await SG.flush();
+        var ok = await SG.trash(old.item.url);
+        status.className = ok ? 'picked go' : 'picked err';
+        status.textContent = ok ? '예전 사진을 원본으로 바꿨습니다' : '원본으로 바꿨지만 예전 사진 파일은 지우지 못했습니다';
+      });
+    }
+
     /* 고르든 끌어다 놓든 같은 길로 들어온다 */
     async function take(fileList) {
       var files = Array.prototype.slice.call(fileList || []);
@@ -132,9 +188,17 @@ window.UI = (function () {
           if (opts.by) { up.by = opts.by; up.at = today(); }
           if (up.heicKept) kept++;
           delete up.heicKept;
+          var info = up.hash ? { hash: up.hash, w: up.w, h: up.h } : null;
+          delete up.hash; delete up.w; delete up.h;
+          var oldPic = null;
+          if (isPhoto && info) {
+            status.textContent = '같은 사진이 이미 있는지 확인 중… ' + (i + 1) + ' / ' + files.length + unit;
+            oldPic = await findOld(info);
+          }
           list.push(up);
           done++;
           render(); if (onchange) onchange();
+          if (oldPic) await offerReplace(oldPic, up);
         } catch (e) {
           status.className = 'picked err';
           status.textContent = '올리지 못했습니다 — ' + e.message;

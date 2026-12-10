@@ -228,6 +228,43 @@ window.SG = (function () {
     return j;
   }
 
+  /* 예전 사진의 지문. 한 번 받은 건 기억해 둔다. 못 구하면 null */
+  var phashCache = {};
+  async function phash(url) {
+    if (mode !== 'server' || !url || /^data:/.test(url)) return null;
+    if (phashCache[url] !== undefined) return phashCache[url];
+    var v = null;
+    try {
+      var r = await fetch('api.php?phash=' + encodeURIComponent(url), { credentials: 'same-origin', cache: 'no-store' });
+      var j = await r.json().catch(function () { return null; });
+      if (r.ok && j && j.ok && j.hash) v = { hash: j.hash, w: j.w, h: j.h };
+    } catch (e) { }
+    phashCache[url] = v;
+    return v;
+  }
+
+  /* 두 지문(16자리 hex)이 몇 비트 다른가. 0 이면 똑같이 생긴 사진 */
+  function hamming(a, b) {
+    if (!a || !b || a.length !== b.length) return 64;
+    var n = 0;
+    for (var i = 0; i < a.length; i++) {
+      var x = parseInt(a.charAt(i), 16) ^ parseInt(b.charAt(i), 16);
+      while (x) { n += x & 1; x >>= 1; }
+    }
+    return n;
+  }
+
+  /* 모임 기록에서 빠진 사진 파일을 나스에서 지운다. 실패하면 false */
+  async function trash(url) {
+    if (mode !== 'server' || !url) return false;
+    try {
+      var r = await fetch('api.php?trash=' + encodeURIComponent(url), { method: 'POST', credentials: 'same-origin' });
+      var j = await r.json().catch(function () { return null; });
+      delete phashCache[url];
+      return !!(r.ok && j && j.ok);
+    } catch (e) { return false; }
+  }
+
   /* kind: 'photos' | 'receipts'  →  {name, url, thumb}
      나스 저장일 때는 고른 파일을 '원본 그대로' 올리고, 목록에 쓸 작은 미리보기를 따로 둔다. */
   async function upload(file, kind, folder) {
@@ -245,6 +282,8 @@ window.SG = (function () {
 
     var j = await post(file, kind, folder);
     var out = { name: file.name, url: j.path, heicKept: !!j.heicKept };
+    /* 같은 사진 찾기에 쓰는 지문·크기. 기록에는 남기지 않고 올린 직후에만 쓴다. */
+    if (j.hash) { out.hash = j.hash; out.w = j.w; out.h = j.h; }
 
     if (j.thumb) { out.thumb = j.thumb; return out; }
 
@@ -276,7 +315,7 @@ window.SG = (function () {
 
   return {
     STORES: STORES, DEFAULTS: DEFAULTS,
-    init: init, save: save, flush: flush, upload: upload,
+    init: init, save: save, flush: flush, upload: upload, phash: phash, hamming: hamming, trash: trash,
     login: login, logout: logout, src: src, isVideo: isVideo, isHeic: isHeic, sizeText: sizeText,
     exportAll: exportAll, importAll: importAll,
     uid: uid, clone: clone,

@@ -182,6 +182,69 @@ function sg_make_thumb($path, $max) {
     return '';
 }
 
+/* 닮은 사진을 찾기 위한 지문(dHash 64비트, 16자리 hex)과 가로·세로.
+   방향(EXIF)을 바로잡은 뒤 9x8 흑백으로 줄여 옆 칸과 밝기를 비교한다.
+   Imagick 이 없거나 못 열면 null. */
+function sg_dhash($path) {
+    if (!class_exists('Imagick')) return null;
+    try {
+        $im = new Imagick();
+        @$im->setOption('jpeg:size', '320x320');
+        $im->readImage($path);
+        $orient = method_exists($im, 'getImageOrientation') ? (int)$im->getImageOrientation() : 0;
+        if (method_exists($im, 'autoOrient')) @$im->autoOrient();
+        $w = $im->getImageWidth(); $h = $im->getImageHeight();
+        if (!$w || !$h) { $im->clear(); return null; }
+        /* jpeg:size 힌트로 줄여 읽었을 수 있으니, 진짜 크기는 파일 머리말에서 잰다.
+           EXIF 방향이 5~8 이면 가로·세로가 바뀐다. */
+        $info = @getimagesize($path);
+        if ($info && $info[0] && $info[1]) {
+            $w = (int)$info[0]; $h = (int)$info[1];
+            if ($orient >= 5 && $orient <= 8) { $t = $w; $w = $h; $h = $t; }
+        }
+        $im->resizeImage(9, 8, Imagick::FILTER_BOX, 1);
+        $im->transformImageColorspace(Imagick::COLORSPACE_GRAY);
+        $px = $im->exportImagePixels(0, 0, 9, 8, 'I', Imagick::PIXEL_CHAR);
+        $im->clear();
+        if (!is_array($px) || count($px) < 72) return null;
+        $bits = '';
+        for ($y = 0; $y < 8; $y++)
+            for ($x = 0; $x < 8; $x++)
+                $bits .= ($px[$y * 9 + $x] > $px[$y * 9 + $x + 1]) ? '1' : '0';
+        $hex = '';
+        for ($i = 0; $i < 64; $i += 4) $hex .= dechex(bindec(substr($bits, $i, 4)));
+        return array('hash' => $hex, 'w' => (int)$w, 'h' => (int)$h);
+    } catch (Exception $e) { }
+    return null;
+}
+
+/* photos/ 아래의 실제 파일만 허용한다. 통과하면 절대경로, 아니면 '' */
+function sg_photo_path($base, $rel) {
+    if (strpos($rel, "\0") !== false || strpos($rel, '..') !== false) return '';
+    $parts = explode('/', $rel);
+    if (count($parts) < 2 || $parts[0] !== 'photos') return '';
+    $full = realpath($base . '/' . $rel);
+    $root = realpath($base . '/photos');
+    if ($full === false || $root === false || strpos($full, $root . DIRECTORY_SEPARATOR) !== 0 || !is_file($full)) return '';
+    return $full;
+}
+
+/* 지금 모임 기록이 이 사진을 아직 가리키는가 */
+function sg_photo_in_use($dataDir, $rel) {
+    $f = $dataDir . '/history.json';
+    if (!is_file($f)) return false;
+    $j = json_decode((string)file_get_contents($f), true);
+    if (!is_array($j) || !isset($j['meetings']) || !is_array($j['meetings'])) return true;  // 못 읽으면 안전하게 "쓰는 중"
+    foreach ($j['meetings'] as $m) {
+        if (!isset($m['photos']) || !is_array($m['photos'])) continue;
+        foreach ($m['photos'] as $ph) {
+            if (isset($ph['url']) && $ph['url'] === $rel) return true;
+            if (isset($ph['thumb']) && $ph['thumb'] === $rel) return true;
+        }
+    }
+    return false;
+}
+
 /* ── 직접 접근 차단막을 폴더마다 깔아 둔다 (없으면 만든다) ── */
 function sg_guard($base) {
     $folders = array('data', 'photos', 'receipts', 'seed');
@@ -538,6 +601,35 @@ if (isset($_GET['store'])) {
     out(array('ok' => true, 'bytes' => strlen($pretty)));
 }
 
+/* ── 예전 사진의 지문 (같은 사진 찾기용) ── */
+if (isset($_GET['phash'])) {
+    sg_need($conf);
+    $full = sg_photo_path($base, (string)$_GET['phash']);
+    if ($full === '') fail('파일이 없습니다.', 404);
+    $d = sg_dhash($full);
+    if (!$d) out(array('ok' => true, 'hash' => ''));
+    out(array('ok' => true, 'hash' => $d['hash'], 'w' => $d['w'], 'h' => $d['h']));
+}
+
+/* ── 사진 파일 지우기 ──
+   이미 모임 기록에서 빠진 파일만 지운다. 기록이 아직 가리키는 파일은 거절한다. */
+if (isset($_GET['trash'])) {
+    sg_need($conf);
+    if ($method !== 'POST') fail('POST 만 받습니다.', 405);
+    $rel = (string)$_GET['trash'];
+    $full = sg_photo_path($base, $rel);
+    if ($full === '') fail('파일이 없습니다.', 404);
+    if (sg_photo_in_use($dataDir, $rel)) fail('아직 모임 기록에 쓰이는 사진이라 지울 수 없습니다.', 409);
+    $gone = array();
+    if (@unlink($full)) $gone[] = $rel;
+    else fail('파일을 지우지 못했습니다. 폴더 권한을 확인해 주세요.', 500);
+    /* 같이 만든 미리보기(_t.jpg)가 있고 아무도 안 쓰면 함께 지운다 */
+    $tRel = preg_replace('/\.[^.\/]+$/', '', $rel) . '_t.jpg';
+    $tFull = sg_photo_path($base, $tRel);
+    if ($tFull !== '' && $tRel !== $rel && !sg_photo_in_use($dataDir, $tRel) && @unlink($tFull)) $gone[] = $tRel;
+    out(array('ok' => true, 'deleted' => $gone));
+}
+
 /* ── 파일 올리기 ── */
 if (isset($_GET['upload'])) {
     sg_need($conf);
@@ -606,13 +698,18 @@ if (isset($_GET['upload'])) {
         if ($t !== '') $thumb = $rel . '/' . basename($t);
     }
 
-    out(array(
+    $res = array(
         'ok' => true,
         'path' => $rel . '/' . $file,
         'thumb' => $thumb,
         'converted' => $converted,
         'heicKept' => $heicKept
-    ));
+    );
+    if (in_array($thumbExt, array('jpg', 'jpeg', 'png', 'webp', 'gif'), true) && $kind === 'photos') {
+        $d = sg_dhash($dir . '/' . $file);
+        if ($d) { $res['hash'] = $d['hash']; $res['w'] = $d['w']; $res['h'] = $d['h']; }
+    }
+    out($res);
 }
 
 fail('무엇을 할지 알 수 없습니다. ?ping=1 · ?store=이름 · ?upload=photos 를 쓰세요.', 404);
