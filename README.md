@@ -30,7 +30,7 @@
 
 | 도구 | 하는 일 |
 |---|---|
-| [Daily To-Do 배포판](daily-todo-public/) | 요일 반복 할 일·타이머·달력 기록. 서버 없이 기록은 쓰는 사람 기기에만 저장. 개인용 `daily-todo/` 와는 별개 |
+| [Daily To-Do 배포판](https://daily-to-do.pages.dev) | 요일 반복 할 일·타이머·달력 기록. 서버 없이 기록은 쓰는 사람 기기에만 저장. 개인용 `daily-todo/` 와는 별개. 소스는 [`daily-todo-public/`](daily-todo-public/) |
 
 모든 HTML 도구는 **외부 라이브러리나 API 없이 파일 하나로 완결**되어 있다.
 인터넷이 끊겨도 파일을 열면 그대로 동작한다. 새 도구도 이 원칙을 지킨다.
