@@ -182,7 +182,7 @@ window.UI = (function () {
         if (isImgUrl(f.url) || isVidUrl(f.url)) {
           var media = isVidUrl(f.url)
             ? h('video', { src: SG.src(f.url), preload: 'metadata', muted: true, playsinline: true, class: 'vid' })
-            : h('img', { src: SG.src(f.url), alt: f.name, loading: 'lazy' });
+            : h('img', { src: SG.src(f.thumb || f.url), alt: f.name, loading: 'lazy' });
           cell = h('figure.media', { title: who || f.name,
             onclick: function () { gallery(list, i); } }, media);
           if (isVidUrl(f.url)) cell.appendChild(h('span.play', { text: '▶' }));
@@ -227,9 +227,26 @@ window.UI = (function () {
     function show() {
       stage.textContent = '';
       var f = items[i];
-      stage.appendChild(isVidUrl(f.url)
-        ? h('video.lb-media', { src: SG.src(f.url), controls: true, autoplay: true, playsinline: true })
-        : h('img.lb-media', { src: SG.src(f.url), alt: f.name || '' }));
+      if (isVidUrl(f.url)) {
+        stage.appendChild(h('video.lb-media', { src: SG.src(f.url), controls: true, autoplay: true, playsinline: true }));
+      } else {
+        /* 원본은 무거우니 미리보기를 먼저 보여주고, 원본이 다 받아지면 바꿔 끼운다 */
+        var full = SG.src(f.url);
+        var el = h('img.lb-media', { src: SG.src(f.thumb || f.url), alt: f.name || '' });
+        stage.appendChild(el);
+        if (f.thumb) {
+          var want = i;
+          el.classList.add('loading');
+          var big = new Image();
+          big.onload = function () {
+            if (want !== i) return;             // 그새 다른 장으로 넘어갔으면 버린다
+            el.src = full;
+            el.classList.remove('loading');
+          };
+          big.onerror = function () { el.classList.remove('loading'); };
+          big.src = full;
+        }
+      }
       count.textContent = (i + 1) + ' / ' + items.length;
       cap.textContent = f.by ? (f.by + (f.at ? ' · ' + dateKo(f.at) : '') + ' 올림') : (f.name || '');
       var hide = items.length < 2;
@@ -289,7 +306,7 @@ window.UI = (function () {
       if (isImgUrl(f.url) || isVidUrl(f.url)) {
         var media = isVidUrl(f.url)
           ? h('video', { src: SG.src(f.url), preload: 'metadata', muted: true, playsinline: true, class: 'vid' })
-          : h('img', { src: SG.src(f.url), alt: f.name, loading: 'lazy' });
+          : h('img', { src: SG.src(f.thumb || f.url), alt: f.name, loading: 'lazy' });
         cell = h('figure.media', { onclick: function () { gallery(list, i); } }, media);
         if (isVidUrl(f.url)) cell.appendChild(h('span.play', { text: '▶' }));
       } else {

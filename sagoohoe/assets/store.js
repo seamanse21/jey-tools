@@ -217,29 +217,49 @@ window.SG = (function () {
     return n >= 1048576 ? (Math.round(n / 1048576 * 10) / 10) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB';
   }
 
-  /* kind: 'photos' | 'receipts'  →  {name, url} */
+  /* 파일 한 장을 나스로 보낸다 */
+  async function post(file, kind, folder) {
+    var fd = new FormData();
+    fd.append('file', file, file.name);
+    if (folder) fd.append('folder', folder);
+    var r = await fetch('api.php?upload=' + kind, { method: 'POST', credentials: 'same-origin', body: fd });
+    var j = await r.json().catch(function () { return null; });
+    if (!r.ok || !j || !j.ok) throw new Error((j && j.error) || '올리기 실패');
+    return j;
+  }
+
+  /* kind: 'photos' | 'receipts'  →  {name, url, thumb}
+     나스 저장일 때는 고른 파일을 '원본 그대로' 올리고, 목록에 쓸 작은 미리보기를 따로 둔다. */
   async function upload(file, kind, folder) {
-    if (isVideo(file)) {
-      if (mode !== 'server')
-        throw new Error('영상은 나스 저장일 때만 올릴 수 있습니다.');
-      if (maxUpload && file.size > maxUpload)
-        throw new Error(file.name + ' 은 ' + sizeText(file.size) + ' 라 너무 큽니다 (이 나스는 '
-          + sizeText(maxUpload) + '까지). Web Station 의 PHP 설정에서 올릴 수 있습니다.');
+    if (mode !== 'server') {
+      if (isVideo(file)) throw new Error('영상은 나스 저장일 때만 올릴 수 있습니다.');
+      var small = await shrink(file, 1600, 0.82);
+      if (isHeic(small)) throw new Error('아이폰 사진(HEIC)은 나스 저장일 때만 올릴 수 있습니다.');
+      var tiny = await shrink(file, 1100, 0.7);
+      return { name: file.name, url: await toDataUrl(tiny) };
     }
-    var small = await shrink(file, 1600, 0.82);
-    if (mode === 'server') {
-      var fd = new FormData();
-      fd.append('file', small, small.name);
-      if (folder) fd.append('folder', folder);
-      var r = await fetch('api.php?upload=' + kind, { method: 'POST', credentials: 'same-origin', body: fd });
-      var j = await r.json().catch(function () { return null; });
-      if (!r.ok || !j || !j.ok) throw new Error((j && j.error) || '올리기 실패');
-      return { name: file.name, url: j.path, heicKept: !!j.heicKept };
+
+    if (maxUpload && file.size > maxUpload)
+      throw new Error(file.name + ' 은 ' + sizeText(file.size) + ' 라 너무 큽니다 (이 나스는 '
+        + sizeText(maxUpload) + '까지). Web Station 의 PHP 설정에서 올릴 수 있습니다.');
+
+    var j = await post(file, kind, folder);
+    var out = { name: file.name, url: j.path, heicKept: !!j.heicKept };
+
+    if (j.thumb) { out.thumb = j.thumb; return out; }
+
+    /* 나스가 미리보기를 못 만들었으면(Imagick 없음) 브라우저가 만들어 한 번 더 올린다.
+       영상이나 브라우저가 못 여는 형식이면 미리보기 없이 둔다. */
+    if (!isVideo(file)) {
+      try {
+        var mini = await shrink(file, 600, 0.8);
+        if (mini !== file && /^image\/jpeg$/.test(mini.type || '')) {
+          var t = await post(mini, kind, folder);
+          if (t && t.path) out.thumb = t.path;
+        }
+      } catch (e) { }
     }
-    if (isHeic(small))
-      throw new Error('아이폰 사진(HEIC)은 나스 저장일 때만 올릴 수 있습니다.');
-    var tiny = await shrink(file, 1100, 0.7);
-    return { name: file.name, url: await toDataUrl(tiny) };
+    return out;
   }
 
   /* ── 백업 ───────────────────────────────── */

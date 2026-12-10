@@ -156,6 +156,32 @@ function sg_heic_to_jpg($path, $max) {
     return '';
 }
 
+/* 목록에 쓸 작은 미리보기를 만든다. 성공하면 만든 파일 경로, 못 만들면 빈 문자열 */
+function sg_make_thumb($path, $max) {
+    if (!class_exists('Imagick')) return '';
+    try {
+        $im = new Imagick();
+        $im->readImage($path);
+        if (method_exists($im, 'autoOrient')) @$im->autoOrient();
+        $w = $im->getImageWidth(); $h = $im->getImageHeight();
+        if (!$w || !$h) { $im->clear(); return ''; }
+        $big = $w > $h ? $w : $h;
+        if ($big > $max) {
+            $r = $max / $big;
+            $im->resizeImage((int)round($w * $r), (int)round($h * $r), Imagick::FILTER_LANCZOS, 1);
+        }
+        $im->setImageFormat('jpeg');
+        $im->setImageCompressionQuality(80);
+        $im->stripImage();
+        $new = preg_replace('/\.[^.]+$/', '', $path) . '_t.jpg';
+        $ok = $im->writeImage($new);
+        $im->clear();
+        if (method_exists($im, 'destroy')) $im->destroy();
+        if ($ok && is_file($new)) { @chmod($new, 0664); return $new; }
+    } catch (Exception $e) { }
+    return '';
+}
+
 /* ── 직접 접근 차단막을 폴더마다 깔아 둔다 (없으면 만든다) ── */
 function sg_guard($base) {
     $folders = array('data', 'photos', 'receipts', 'seed');
@@ -557,11 +583,12 @@ if (isset($_GET['upload'])) {
     if (!@move_uploaded_file($f['tmp_name'], $dir . '/' . $file)) fail('파일을 옮기지 못했습니다. 폴더 권한을 확인해 주세요.', 500);
     @chmod($dir . '/' . $file, 0664);
 
-    /* 아이폰 사진(HEIC)은 여기서 JPEG 로 바꾼다. 못 바꾸면 원본을 그대로 두고 알려 준다. */
+    /* 아이폰 사진(HEIC)은 여기서 JPEG 로 바꾼다. 크기는 줄이지 않는다(원본 보관).
+       못 바꾸면 원본을 그대로 두고 알려 준다. */
     $converted = false; $heicKept = false;
     if ($ext === 'heic' || $ext === 'heif') {
         if (sg_heic_can()) {
-            $new = sg_heic_to_jpg($dir . '/' . $file, 1600);
+            $new = sg_heic_to_jpg($dir . '/' . $file, 0);
             if ($new !== '') { $file = basename($new); @chmod($new, 0664); $converted = true; }
             else $heicKept = true;
         } else {
@@ -569,9 +596,20 @@ if (isset($_GET['upload'])) {
         }
     }
 
+    $rel = $kind . ($folder !== '' ? '/' . $folder : '');
+
+    /* 목록에 쓸 작은 미리보기. 원본은 그대로 두고 옆에 한 장 더 만든다. */
+    $thumb = '';
+    $thumbExt = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+    if (in_array($thumbExt, array('jpg', 'jpeg', 'png', 'webp', 'gif', 'heic', 'heif'), true)) {
+        $t = sg_make_thumb($dir . '/' . $file, 600);
+        if ($t !== '') $thumb = $rel . '/' . basename($t);
+    }
+
     out(array(
         'ok' => true,
-        'path' => $kind . ($folder !== '' ? '/' . $folder : '') . '/' . $file,
+        'path' => $rel . '/' . $file,
+        'thumb' => $thumb,
         'converted' => $converted,
         'heicKept' => $heicKept
     ));
