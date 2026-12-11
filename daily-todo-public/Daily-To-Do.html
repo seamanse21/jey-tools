@@ -1080,10 +1080,12 @@ $("pinInput").addEventListener("keydown", e=>{ if(e.key==="Enter") $("pinGo").cl
 /* ---- 설정 ---- */
 $("title").addEventListener("dblclick", ()=>{ if(parentMode) openCfg(); });
 function openCfg(){
-  $("cfgInfo").innerHTML = "이 기기: <b>" + (lockedKid
-      ? kidName(lockedKid) + " 전용"
+  // 이름은 사용자 입력(백업 파일 포함)이라 HTML 로 해석하지 않고 글자로만 넣는다
+  const who = document.createElement("b");
+  who.textContent = lockedKid ? kidName(lockedKid) + " 전용"
       : parentDev ? "부모 기기 (PIN 없이 바로 수정)"
-      : "부모용 (모두 보임)") + "</b>";
+      : "부모용 (모두 보임)";
+  $("cfgInfo").replaceChildren("이 기기: ", who);
   $("cfgLock").classList.toggle("hide", !!lockedKid);
   $("cfgUnlock").classList.toggle("hide", !lockedKid);
   $("cfgParentDev").classList.toggle("hide", parentDev || !!lockedKid);
