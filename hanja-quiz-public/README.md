@@ -22,6 +22,9 @@
 - 기기끼리 동기화는 없습니다. 점수판은 그 기기·그 브라우저에만 있고, 브라우저 데이터를 지우면 사라집니다.
 
 ## 배포하는 법 (Cloudflare Pages)
+
+배포 주소: **https://hanja-level-quiz.pages.dev** (Cloudflare 프로젝트 이름 `hanja-level-quiz`)
+
 `main` 에 반영되면 1~2분 뒤 자동으로 올라갑니다. 프로젝트를 새로 만들 때 값은 이렇게 넣습니다.
 
 | 칸 | 값 |
