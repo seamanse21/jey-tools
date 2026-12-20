@@ -34,6 +34,7 @@ function sg_shutdown() {
 }
 register_shutdown_function('sg_shutdown');
 
+define('SG_API', 1);                                              // orig.php 가 직접 열리지 않게
 $base    = dirname(__FILE__);
 $dataDir = $base . '/data';
 $method  = isset($_SERVER['REQUEST_METHOD']) ? $_SERVER['REQUEST_METHOD'] : 'GET';
@@ -609,6 +610,13 @@ if (isset($_GET['phash'])) {
     $d = sg_dhash($full);
     if (!$d) out(array('ok' => true, 'hash' => ''));
     out(array('ok' => true, 'hash' => $d['hash'], 'w' => $d['w'], 'h' => $d['h']));
+}
+
+/* ── 나스에 있는 원본으로 예전 저화질 사진 자동 교체 (운영진 전용, 코드는 orig.php) ── */
+if (isset($_GET['orig'])) {
+    sg_need($conf);
+    $act = (string)$_GET['orig'];
+    require $base . '/orig.php';
 }
 
 /* ── 사진 파일 지우기 ──

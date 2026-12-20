@@ -247,6 +247,11 @@
         h('button.btn.sm', { text: '백업 불러오기', onclick: function () { document.getElementById('btn-import').click(); } })),
       h('p.tiny.muted', { style: 'margin-top:10px', text: '사진·영수증은 나스 저장일 때 photos/ receipts/ 폴더에 들어갑니다. 브라우저 저장일 때는 작게 줄여 브라우저 안에 넣어 두므로, 오래 보관할 자료는 나스 저장으로 쓰세요.' })));
 
+    view.appendChild(h('div.card',
+      h('h2', { text: '원본 사진 자동 교체' }),
+      h('p.small', { text: '예전에 줄여서 올라간 사진을, 나스에 있는 원본 사진 폴더에서 같은 사진을 찾아 원본으로 바꿉니다.' }),
+      h('a.btn.sm', { href: '#/originals', text: '열기' })));
+
     view.appendChild(adminContact);
   };
 })();

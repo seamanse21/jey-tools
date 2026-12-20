@@ -51,6 +51,7 @@ button{font:inherit}
 .card>h2{font-size:17px}
 .card>h3{font-size:15px}
 .muted{color:var(--dim)}
+.err{color:var(--no)}
 .small{font-size:13px}
 .tiny{font-size:12px}
 .row{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
