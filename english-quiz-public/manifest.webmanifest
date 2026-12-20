@@ -1,0 +1,28 @@
+{
+  "name": "영단어 퀴즈",
+  "short_name": "영단어 퀴즈",
+  "description": "학년·주제별 영단어 퀴즈. 단어 카드, 발음 듣기, 점수판. 기록은 내 기기에만 저장됩니다.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fff2cc",
+  "theme_color": "#fff2cc",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "name": "한자 급수 퀴즈",
+  "short_name": "한자 퀴즈",
+  "description": "8급~1급 급수별 한자·사자성어 퀴즈. 훈음 듣기, 점수판. 기록은 내 기기에만 저장됩니다.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#bfdbfe",
+  "theme_color": "#bfdbfe",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
