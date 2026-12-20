@@ -159,7 +159,8 @@
     tbl.appendChild(h('tfoot', tfr));
 
     view.appendChild(h('div.card',
-      h('div.spread', h('h2', { text: year + '년 회비 납입 현황' }),
+      h('div.spread', h('div.row', h('h2', { text: year + '년 회비 납입 현황' }),
+          h('button.btn.sm', { text: '이미지로 복사', title: '단톡방 공지용 — 표 전체를 이미지로 만듭니다', 'data-act': 'img', onclick: copyImage })),
         h('span.tiny.muted', { text: admin
           ? '칸을 누르면 납입 처리 · 꾹 누르거나 더블클릭하면 금액 직접 입력'
           : '보기 전용입니다. 회비 입력은 운영진이 합니다.' })),
@@ -255,6 +256,128 @@
       });
       if (!any) lines.push('지금까지 전원 완납입니다. 👏');
       UI.copy(lines.join('\n'));
+    }
+
+    /* ── 표를 이미지(PNG)로 — 단톡방 공지용. 화면과 무관하게 항상 전체 표를 밝은 배경으로 그린다 ── */
+    function makeImage() {
+      var S = 2, W = 1080, PAD = 28, ROW = 46;
+      var colName = 96, colM = 56, colSum = 128, colRest = 128;
+      var tableW = colName + colM * 12 + colSum + colRest;
+      var top = PAD + 74, H = top + ROW * (members.length + 2) + 42 + PAD;
+      var c = document.createElement('canvas');
+      c.width = W * S; c.height = H * S;
+      var g = c.getContext('2d');
+      g.scale(S, S);
+      var F = "'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR','Noto Sans CJK KR',sans-serif";
+      var C = { bg: '#ffffff', ink: '#15181d', dim: '#636b78', line: '#e3e6ec', head: '#f1f3f7',
+        ok: '#0f8a4d', okBg: '#e5f6ec', no: '#c62828', noBg: '#fdeaea', part: '#9a6200', partBg: '#fff3d6', na: '#b6bcc8' };
+      function man(n) { return String(Math.round(n / 1000) / 10).replace(/\.0$/, '') + '만'; }
+      function font(w, px) { g.font = w + ' ' + px + 'px ' + F; }
+      function text(t, x, y, color, align) { g.fillStyle = color; g.textAlign = align || 'center'; g.textBaseline = 'middle'; g.fillText(t, x, y); }
+      function rr(x, y, w, hh, r, fill) {
+        g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + hh, r); g.arcTo(x + w, y + hh, x, y + hh, r);
+        g.arcTo(x, y + hh, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); g.fillStyle = fill; g.fill();
+      }
+      function check(cx, cy, color) {
+        g.strokeStyle = color; g.lineWidth = 3; g.lineCap = 'round'; g.lineJoin = 'round';
+        g.beginPath(); g.moveTo(cx - 7, cy + 1); g.lineTo(cx - 2, cy + 6); g.lineTo(cx + 8, cy - 6); g.stroke();
+      }
+      g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
+
+      /* 제목 */
+      font('800', 30); text('사구회 ' + year + '년 회비 납입 현황', PAD, PAD + 18, C.ink, 'left');
+      var d = new Date(), pad2 = function (x) { return String(x).padStart(2, '0'); };
+      font('500', 15);
+      text('월 회비 ' + UI.money(due) + '  ·  ' + d.getFullYear() + '.' + pad2(d.getMonth() + 1) + '.' + pad2(d.getDate()) + ' 기준',
+        PAD, PAD + 52, C.dim, 'left');
+
+      /* 열 가운데 x 좌표 */
+      var x0 = PAD, mx = function (m) { return x0 + colName + colM * (m - 1) + colM / 2; };
+      var sumX = x0 + colName + colM * 12 + colSum / 2, restX = x0 + colName + colM * 12 + colSum + colRest / 2;
+
+      /* 머리줄 */
+      rr(x0, top, tableW, ROW, 8, C.head);
+      font('700', 14); text('회원', x0 + 14, top + ROW / 2, C.dim, 'left');
+      MONTHS.forEach(function (m) { text(m + '월', mx(m), top + ROW / 2, C.dim); });
+      text('합계', sumX, top + ROW / 2, C.dim); text('미납', restX, top + ROW / 2, C.dim);
+
+      /* 회원 줄 */
+      members.forEach(function (mb, i) {
+        var y = top + ROW * (i + 1), cy = y + ROW / 2;
+        g.fillStyle = C.line; g.fillRect(x0, y + ROW - 1, tableW, 1);
+        font('700', 17); text(mb.name, x0 + 14, cy, C.ink, 'left');
+        MONTHS.forEach(function (m) {
+          var amt = cellAmt(year, mb.id, m), cx = mx(m);
+          var future = (year > now.getFullYear()) || (year === now.getFullYear() && m > now.getMonth() + 1);
+          if (m < fromMonth(mb) && !amt) { font('500', 15); text('–', cx, cy, C.na); return; }
+          if (amt > 0 && amt === due) { rr(cx - 22, cy - 15, 44, 30, 8, C.okBg); check(cx, cy, C.ok); return; }
+          if (amt > 0) { rr(cx - 22, cy - 15, 44, 30, 8, C.partBg); font('800', 14); text(man(amt), cx, cy, C.part); return; }
+          if (!future) { rr(cx - 22, cy - 15, 44, 30, 8, C.noBg); font('700', 13); text('미납', cx, cy, C.no); return; }
+          font('500', 15); text('·', cx, cy, C.na);
+        });
+        font('700', 16); text(UI.num(memberTotal(year, mb.id)), sumX, cy, C.ink);
+        var rest = Math.max(0, dutyOf(mb) - memberTotal(year, mb.id));
+        font(rest > 0 ? '800' : '500', 16); text(UI.num(rest), restX, cy, rest > 0 ? C.no : C.dim);
+      });
+
+      /* 월 합계 줄 */
+      var ty = top + ROW * (members.length + 1), tcy = ty + ROW / 2;
+      rr(x0, ty, tableW, ROW, 8, C.head);
+      font('800', 15); text('월 합계', x0 + 14, tcy, C.ink, 'left');
+      font('700', 13);
+      MONTHS.forEach(function (m) {
+        var t = monthTotal(year, m);
+        text(t >= 10000 ? man(t) : (t ? UI.num(t) : '·'), mx(m), tcy, t ? C.ink : C.na);
+      });
+      var paidNow = members.reduce(function (sum, m) { return sum + memberTotal(year, m.id); }, 0);
+      font('800', 16); text(UI.num(paidNow), sumX, tcy, C.ink);
+      var restAll = members.reduce(function (s, m) { return s + Math.max(0, dutyOf(m) - memberTotal(year, m.id)); }, 0);
+      text(restAll ? UI.num(restAll) : '0', restX, tcy, restAll ? C.no : C.dim);
+
+      /* 맨 아래 한 줄 */
+      font('600', 15);
+      text('올해 납입 합계 ' + UI.money(paidNow) + (restAll ? '  ·  미납 합계 ' + UI.money(restAll) : '  ·  전원 완납'),
+        PAD, ty + ROW + 26, restAll ? C.no : C.ok, 'left');
+      return c;
+    }
+
+    function canvasBlob(c) {
+      return new Promise(function (res, rej) { c.toBlob(function (b) { b ? res(b) : rej(new Error('toBlob')); }, 'image/png'); });
+    }
+    function imageName() {
+      var d = new Date();
+      return '사구회-회비현황-' + year + '-' + String(d.getMonth() + 1).padStart(2, '0') + '.png';
+    }
+    function copyImage() {
+      var canvas;
+      try { canvas = makeImage(); } catch (e) { UI.toast('이미지를 만들지 못했습니다'); return; }
+      var blobP = canvasBlob(canvas);
+      var canClip = window.ClipboardItem && navigator.clipboard && navigator.clipboard.write;
+      if (canClip) {
+        try {
+          navigator.clipboard.write([new ClipboardItem({ 'image/png': blobP })]).then(
+            function () { UI.toast('이미지를 복사했습니다. 단톡방에 붙여넣기 하세요'); },
+            function () { blobP.then(showImage); });
+          return;
+        } catch (e) { /* 아래 미리보기로 */ }
+      }
+      blobP.then(showImage);
+    }
+    /* 클립보드를 못 쓰는 환경(HTTP 접속·카카오 인앱 등) — 미리보기 + 저장 */
+    function showImage(blob) {
+      var url = URL.createObjectURL(blob);
+      var body = h('div',
+        h('img', { src: url, alt: year + '년 회비 납입 현황', style: 'width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff' }),
+        h('p.small.muted', { style: 'margin-top:8px',
+          text: '이 접속 방식에서는 바로 복사가 안 돼요. 아래 [이미지 저장] 을 누르거나, 폰은 이미지를 길게 눌러 저장·공유하세요. PC 는 이미지를 우클릭해서 복사해도 됩니다.' }));
+      UI.modal(year + '년 회비 납입 현황 이미지', body, [
+        { label: '닫기', run: function () { setTimeout(function () { URL.revokeObjectURL(url); }, 500); } },
+        { label: '이미지 저장', cls: 'pri', run: function () {
+          var a = h('a', { href: url, download: imageName() });
+          document.body.appendChild(a); a.click(); a.remove();
+          return false;
+        } }
+      ]);
     }
 
     /* ── 그 해 모임에 쓴 돈 ── */
