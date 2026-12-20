@@ -119,11 +119,12 @@ window.UI = (function () {
 
     /* 같은 모임에 올라 있는 '예전 사진'(미리보기 없는 1600px 판) 중 방금 올린 원본과 같은 사진을 찾는다.
        지문이 거의 같고(64비트 중 6비트 이하 차이), 가로세로 비율이 같고, 예전 쪽 픽셀이 더 적을 때만 후보. 못 찾으면 null. */
-    async function findOld(info) {
+    async function findOld(info, taken) {
       var best = null, bestD = 99, tried = 0;
-      for (var k = 0; k < list.length && tried < 80; k++) {
+      for (var k = 0; k < list.length && tried < 400; k++) {
         var f = list[k];
         if (!f || f.thumb || !isImgUrl(f.url)) continue;
+        if (taken && taken.indexOf(f) >= 0) continue;
         if (opts.canDelete && !opts.canDelete(f)) continue;
         tried++;
         var ph = await SG.phash(f.url);
@@ -137,39 +138,61 @@ window.UI = (function () {
       return best;
     }
 
-    /* 눈으로 확인받고 바꾼다. 예전 파일은 나스에서 지운다. */
-    function offerReplace(old, up) {
+    /* 쌍 목록을 눈으로 확인받고, 체크된 것만 바꾼다. 예전 파일은 나스에서 지운다.
+       돌려주는 값: { ok: 바꾼 장수, fail: 파일을 못 지운 장수 } */
+    function offerReplace(pairs) {
+      var many = pairs.length > 1;
       return new Promise(function (resolve) {
-        function pic(f, cap) {
-          return h('figure', { style: 'margin:0;flex:1;min-width:0;text-align:center' },
-            h('img', { src: SG.src(f.thumb || f.url), alt: '', style: 'width:100%;max-height:200px;object-fit:contain;border-radius:8px;background:rgba(127,127,127,.12)' }),
-            h('figcaption.tiny.muted', { text: cap, style: 'margin-top:4px' }));
+        function pic(f) {
+          return h('img', { src: SG.src(f.thumb || f.url), alt: '',
+            style: 'width:' + (many ? '64px;height:64px' : '100%;max-height:200px') + ';object-fit:contain;border-radius:8px;background:rgba(127,127,127,.12)' });
         }
+        var boxes = [];
+        var rows = pairs.map(function (pr) {
+          var cb = h('input', { type: 'checkbox', checked: true });
+          boxes.push(cb);
+          var oldCap = '예전 ' + pr.old.w + '×' + pr.old.h + (pr.old.item.by ? ' · ' + pr.old.item.by : '');
+          var newCap = '원본 ' + pr.old.w2 + '×' + pr.old.h2;
+          if (!many) return h('div', { style: 'display:flex;gap:10px' },
+            h('figure', { style: 'margin:0;flex:1;min-width:0;text-align:center' }, pic(pr.old.item), h('figcaption.tiny.muted', { text: oldCap, style: 'margin-top:4px' })),
+            h('figure', { style: 'margin:0;flex:1;min-width:0;text-align:center' }, pic(pr.up), h('figcaption.tiny.muted', { text: newCap, style: 'margin-top:4px' })));
+          return h('label', { style: 'display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid rgba(127,127,127,.25)' },
+            cb, pic(pr.old.item), h('span', { text: '→' }), pic(pr.up),
+            h('span.tiny.muted', { text: oldCap + ' → ' + newCap, style: 'flex:1;min-width:0' }));
+        });
         var body = h('div',
-          h('p', { text: '방금 올린 원본과 같은 사진으로 보이는 예전 사진이 있습니다. 원본으로 바꿀까요?', style: 'margin:0 0 10px' }),
-          h('div', { style: 'display:flex;gap:10px' },
-            pic(old.item, '예전 ' + old.w + '×' + old.h + (old.item.by ? ' · ' + old.item.by : '')),
-            pic(up, '원본 ' + old.w2 + '×' + old.h2)),
-          h('p.tiny.muted', { text: '바꾸면 예전 사진은 나스에서 지워지고, 그 자리에 원본이 들어갑니다. 사진이 다르면 "그대로 두기" 를 누르세요.', style: 'margin:10px 0 0' }));
+          h('p', { text: many
+            ? '방금 올린 원본 중 같은 사진으로 보이는 예전 사진이 ' + pairs.length + '쌍 있습니다. 바꿀 것만 체크해 두세요.'
+            : '방금 올린 원본과 같은 사진으로 보이는 예전 사진이 있습니다. 원본으로 바꿀까요?', style: 'margin:0 0 10px' }),
+          h('div', { style: many ? 'max-height:50vh;overflow:auto' : '' }, rows),
+          h('p.tiny.muted', { text: '바꾸면 예전 사진은 나스에서 지워지고, 그 자리에 원본이 들어갑니다. 사진이 다르면 체크를 끄거나 "그대로 두기" 를 누르세요.', style: 'margin:10px 0 0' }));
         var wrap = document.getElementById('modal');
-        var close = modal('같은 사진 찾았어요', body, [
-          { label: '그대로 두기', run: function () { resolve(false); } },
-          { label: '원본으로 바꾸기', cls: 'pri', run: function () { resolve(true); } }
+        var close = modal(many ? '같은 사진 ' + pairs.length + '쌍 찾았어요' : '같은 사진 찾았어요', body, [
+          { label: '그대로 두기', run: function () { resolve([]); } },
+          { label: many ? '체크한 것 바꾸기' : '원본으로 바꾸기', cls: 'pri', run: function () {
+              resolve(pairs.filter(function (pr, n) { return !many || boxes[n].checked; })); } }
         ]);
-        wrap.onclick = function (ev) { if (ev.target === wrap) { close(); resolve(false); } };
-      }).then(async function (yes) {
-        if (!yes) return;
-        var at = list.indexOf(old.item), cur = list.indexOf(up);
-        if (at < 0 || cur < 0) return;
-        if (old.item.by) up.by = old.item.by;
-        if (old.item.at) up.at = old.item.at;
-        list.splice(cur, 1);
-        list.splice(at, 1, up);
+        wrap.onclick = function (ev) { if (ev.target === wrap) { close(); resolve([]); } };
+      }).then(async function (chosen) {
+        var out = { ok: 0, fail: 0 };
+        var gone = [];
+        chosen.forEach(function (pr) {
+          var cur = list.indexOf(pr.up);
+          if (list.indexOf(pr.old.item) < 0 || cur < 0) return;
+          if (pr.old.item.by) pr.up.by = pr.old.item.by;
+          if (pr.old.item.at) pr.up.at = pr.old.item.at;
+          list.splice(cur, 1);                              // 새로 붙은 자리에서 빼고
+          list.splice(list.indexOf(pr.old.item), 1, pr.up); // 예전 자리에 끼운다
+          gone.push(pr.old.item.url);
+        });
+        if (!gone.length) return out;
         render(); if (onchange) onchange();
-        await SG.flush();
-        var ok = await SG.trash(old.item.url);
-        status.className = ok ? 'picked go' : 'picked err';
-        status.textContent = ok ? '예전 사진을 원본으로 바꿨습니다' : '원본으로 바꿨지만 예전 사진 파일은 지우지 못했습니다';
+        await SG.flush();                                   // 기록 저장이 먼저, 그다음 파일 삭제
+        out.ok = gone.length;                               // 바뀐 장수
+        for (var n = 0; n < gone.length; n++) {
+          if (!(await SG.trash(gone[n]))) out.fail++;       // 못 지운 파일은 따로 센다
+        }
+        return out;
       });
     }
 
@@ -178,7 +201,9 @@ window.UI = (function () {
       var files = Array.prototype.slice.call(fileList || []);
       if (!files.length) return;
       btn.disabled = true;
-      var done = 0, kept = 0;
+      var done = 0, kept = 0, replaced = 0, notErased = 0;
+      var bulk = isPhoto && files.length > 1;      // 여러 장이면 확인창을 마지막에 한 번만
+      var pairs = [], taken = [];
       for (var i = 0; i < files.length; i++) {
         status.className = 'picked go';
         status.textContent = '올리는 중… ' + (i + 1) + ' / ' + files.length + unit +
@@ -193,12 +218,16 @@ window.UI = (function () {
           var oldPic = null;
           if (isPhoto && info) {
             status.textContent = '같은 사진이 이미 있는지 확인 중… ' + (i + 1) + ' / ' + files.length + unit;
-            oldPic = await findOld(info);
+            oldPic = await findOld(info, taken);
           }
           list.push(up);
           done++;
           render(); if (onchange) onchange();
-          if (oldPic) await offerReplace(oldPic, up);
+          if (oldPic && bulk) { pairs.push({ old: oldPic, up: up }); taken.push(oldPic.item); }
+          else if (oldPic) {
+            var one = await offerReplace([{ old: oldPic, up: up }]);
+            replaced += one.ok; notErased += one.fail;
+          }
         } catch (e) {
           status.className = 'picked err';
           status.textContent = '올리지 못했습니다 — ' + e.message;
@@ -206,11 +235,17 @@ window.UI = (function () {
           return;
         }
       }
-      status.className = kept ? 'picked err' : 'picked go';
+      if (pairs.length) {
+        var res = await offerReplace(pairs);
+        replaced = res.ok; notErased = res.fail;
+      }
+      status.className = (kept || notErased) ? 'picked err' : 'picked go';
       status.textContent = done + unit + ' 올렸습니다'
+        + (replaced ? ' · 그중 ' + replaced + '장은 예전 사진을 원본으로 바꿨습니다' : '')
+        + (notErased ? ' · 예전 사진 ' + notErased + '장은 나스에서 지우지 못했습니다' : '')
         + (kept ? ' · 그중 ' + kept + '개는 아이폰 사진(HEIC) 그대로라 기기에 따라 안 보일 수 있습니다' : '');
       /* 안내가 붙은 경우에는 지우지 않는다 */
-      if (!kept) setTimeout(function () {
+      if (!kept && !notErased) setTimeout(function () {
         if (status.textContent.indexOf('올렸습니다') >= 0) { status.textContent = ''; status.className = 'picked'; }
       }, 4000);
       btn.disabled = false; input.value = '';
